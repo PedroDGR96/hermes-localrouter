@@ -83,6 +83,137 @@ FORBIDDEN = ("db/structure.sql", "Gemfile.lock", "Gemfile", "AGENTS.md",
              "config/", "db/migrate/", "db/seeds.rb")
 ALLOWED = ("app/", "spec/", "lib/", "bin/demo-data.rb", "config/routes.rb")
 
+# ----------------------------------------------------------------------
+# PROJECT PROFILES
+# ----------------------------------------------------------------------
+
+PROFILES = {
+    "/home/pedrp/Área de trabalho/Traycer Workspace/garage-ops": {
+        "subsystems": {
+            "order-lifecycle": [
+                "app/services/order_lifecycle.rb", "app/services/order_service.rb",
+                "app/models/order.rb", "app/models/order_event.rb"],
+            "cart-checkout": [
+                "app/services/order_cart.rb", "app/models/order_item.rb",
+                "app/models/order_item_addon.rb"],
+            "menu-catalog": [
+                "app/services/menu_query.rb", "app/models/category.rb",
+                "app/models/product.rb", "app/models/product_variant.rb",
+                "app/models/product_addon.rb", "app/models/product_addon_group.rb"],
+            "cash-register": [
+                "app/services/cash_register_service.rb", "app/services/cash_register_ledger.rb",
+                "app/services/business_day.rb", "app/models/cash_register.rb",
+                "app/models/cash_movement.rb"],
+            "payments": [
+                "app/models/payment.rb", "app/integrations/payment_gateway.rb",
+                "app/integrations/mock_payment_gateway.rb"],
+            "daily-reports": [
+                "app/services/daily_report.rb"],
+            "integrations": [
+                "app/models/integration_setting.rb", "app/integrations/fiscal_provider.rb",
+                "app/integrations/maps_provider.rb", "app/integrations/marketplace_provider.rb",
+                "app/integrations/messaging_provider.rb"],
+            "tenancy-rls": [
+                "lib/tenancy.rb", "app/models/concerns/business_scoped.rb",
+                "app/models/concerns/tenant_child.rb", "app/models/business.rb"],
+            "auth-users": [
+                "app/models/user.rb", "app/models/token.rb", "app/models/current.rb",
+                "app/controllers/authenticated_controller.rb"],
+            "customers-delivery": [
+                "app/models/customer.rb", "app/services/customer_history.rb",
+                "app/models/delivery.rb", "app/models/delivery_address.rb"],
+            "audit-log": [
+                "app/models/audit_log.rb"],
+            "web-surface": [
+                "app/controllers/orders_controller.rb", "app/controllers/cash_registers_controller.rb",
+                "app/controllers/menu_controller.rb", "app/controllers/kitchen_controller.rb",
+                "app/controllers/pos_controller.rb", "app/controllers/daily_reports_controller.rb"],
+        },
+        "gate_cmd": [
+            ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
+             "bundle", "exec", "rubocop"],
+            ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", f"DATABASE_URL={os.environ.get('TEST_DB', 'postgresql://app:app@db:5432/foodtruck_ops_test_t13')}",
+             "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
+             "bundle", "exec", "rspec"],
+        ],
+        "priorities_file": Path(__file__).resolve().parent / "PRIORITIES.md",
+    },
+    "/home/pedrp/Desktop/foodtruck-ops-v2": {
+        "subsystems": {
+            "tenancy": [
+                "lib/tenancy.rb", "app/core/lib/tenancy.rb",
+                "app/core/models/concerns/business_scoped.rb",
+                "app/core/models/concerns/tenant_child.rb",
+                "app/models/business.rb"],
+            "identity-access": [
+                "app/models/user.rb", "app/models/token.rb",
+                "app/controllers/authenticated_controller.rb",
+                "app/controllers/application_controller.rb"],
+            "order-shell": [
+                "app/models/order.rb", "app/models/order_item.rb",
+                "app/models/order_item_addon.rb", "app/models/order_event.rb",
+                "app/services/order_service.rb", "app/services/order_lifecycle.rb"],
+            "payments": [
+                "app/models/payment.rb", "app/integrations/payment_gateway.rb",
+                "app/integrations/mock_payment_gateway.rb"],
+            "audit": [
+                "app/models/audit_log.rb"],
+            "reporting": [
+                "app/services/daily_report.rb", "app/services/business_day.rb"],
+            "soft-delete": [
+                "app/models/concerns/soft_delete.rb", "app/models/category.rb",
+                "app/models/customer.rb", "app/models/product.rb",
+                "app/models/product_addon.rb", "app/models/product_addon_group.rb",
+                "app/models/product_variant.rb"],
+            "cash-ops": [
+                "app/models/cash_register.rb", "app/models/cash_movement.rb",
+                "app/services/cash_register_service.rb",
+                "app/services/cash_register_ledger.rb",
+                "app/controllers/cash_registers_controller.rb"],
+            "boundary-fence": [
+                "docs/CORE_CONTRACT.md", "spec/core/boundary_spec.rb",
+                "config/application.rb"],
+        },
+        "gate_cmd": [
+            ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", "DATABASE_URL=postgresql://app:app@db:5432/foodtruck_ops_test",
+             "-e", "RAILS_ENV=test",
+             "test", "bundle", "exec", "rspec"],
+        ],
+        "priorities_file": Path(__file__).resolve().parent / "PRIORITIES.md",
+    },
+}
+
+# Active profile globals — set by load_profile()
+ACTIVE_SURFACE = []
+ACTIVE_SURFACE_BY_NAME = {}
+ACTIVE_GATE_CMD = []
+ACTIVE_PRIORITIES_FILE = None
+
+
+def load_profile(repo_path):
+    """Resolve the project profile for *repo_path*.
+
+    Returns the profile dict.  Falls back to the garage-ops profile when no
+    exact match is found, logging a warning.
+    """
+    global ACTIVE_SURFACE, ACTIVE_SURFACE_BY_NAME, ACTIVE_GATE_CMD, ACTIVE_PRIORITIES_FILE
+    real = os.path.realpath(str(repo_path))
+    profile = PROFILES.get(real)
+    if profile is None:
+        fallback_key = "/home/pedrp/Área de trabalho/Traycer Workspace/garage-ops"
+        profile = PROFILES[fallback_key]
+        log(f"no profile for {real}, using default (garage-ops)")
+    subs = profile["subsystems"]
+    ACTIVE_SURFACE = [{"name": n, "files": f} for n, f in subs.items()]
+    ACTIVE_SURFACE_BY_NAME = {s["name"]: s for s in ACTIVE_SURFACE}
+    ACTIVE_GATE_CMD = profile["gate_cmd"]
+    ACTIVE_PRIORITIES_FILE = profile.get("priorities_file")
+    return profile
+
+
 SURFACE = [
     {"name": "order-lifecycle",
      "files": ["app/services/order_lifecycle.rb", "app/services/order_service.rb",
@@ -123,7 +254,6 @@ SURFACE = [
                "app/controllers/menu_controller.rb", "app/controllers/kitchen_controller.rb",
                "app/controllers/pos_controller.rb", "app/controllers/daily_reports_controller.rb"]},
 ]
-SURFACE_BY_NAME = {s["name"]: s for s in SURFACE}
 
 
 # ----------------------------------------------------------------------
@@ -417,13 +547,13 @@ def list_repo_files():
 
 
 def priority_directives():
-    """Optional operator steering: PRIORITIES.md next to this script.
+    """Optional operator steering: PRIORITIES.md from the active profile.
 
     When present, its content is injected into the planner prompt and takes
     precedence over the default surface-driven preferences. Delete or empty
     the file to return to fully autonomous planning.
     """
-    p = Path(__file__).resolve().parent / "PRIORITIES.md"
+    p = ACTIVE_PRIORITIES_FILE or (Path(__file__).resolve().parent / "PRIORITIES.md")
     try:
         txt = p.read_text(encoding="utf-8").strip()
         return txt if txt else ""
@@ -497,7 +627,7 @@ def parse_planner(raw):
 # ----------------------------------------------------------------------
 
 def subsystem_for(files):
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         if any(f in s["files"] for f in files):
             return s["name"]
     return None
@@ -505,14 +635,14 @@ def subsystem_for(files):
 
 def surface_next(st):
     surf = st.get("surface", {})
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         rec = surf.get(s["name"], {})
         if rec.get("status") == "issues" and rec.get("patch_attempts", 0) < 3:
             return "patch", s
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         if surf.get(s["name"], {}).get("status") in (None, "pending", "audited"):
             return "audit", s
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         if surf.get(s["name"], {}).get("status") == "issues":
             return "audit", s
     return None, None
@@ -526,7 +656,7 @@ def surface_next_pair(st):
     pair = [(first_mode, first_sub)]
     # Find the next unprocessed subsystem that isn't the first one
     surf = st.get("surface", {})
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         if s["name"] == first_sub["name"]:
             continue
         rec = surf.get(s["name"], {})
@@ -534,14 +664,14 @@ def surface_next_pair(st):
             pair.append(("patch", s))
             break
     if len(pair) < 2:
-        for s in SURFACE:
+        for s in ACTIVE_SURFACE:
             if s["name"] == first_sub["name"]:
                 continue
             if surf.get(s["name"], {}).get("status") in (None, "pending", "audited"):
                 pair.append(("audit", s))
                 break
     if len(pair) < 2:
-        for s in SURFACE:
+        for s in ACTIVE_SURFACE:
             if s["name"] == first_sub["name"]:
                 continue
             if surf.get(s["name"], {}).get("status") == "issues":
@@ -552,20 +682,20 @@ def surface_next_pair(st):
 
 def surface_done(st):
     surf = st.get("surface", {})
-    return all(surf.get(s["name"], {}).get("status") in ("clean", "documented") for s in SURFACE)
+    return all(surf.get(s["name"], {}).get("status") in ("clean", "documented") for s in ACTIVE_SURFACE)
 
 
 def surface_counts(st):
     surf = st.get("surface", {})
-    done = sum(1 for s in SURFACE if surf.get(s["name"], {}).get("status") in ("clean", "documented"))
-    issues = sum(1 for s in SURFACE if surf.get(s["name"], {}).get("status") == "issues")
+    done = sum(1 for s in ACTIVE_SURFACE if surf.get(s["name"], {}).get("status") in ("clean", "documented"))
+    issues = sum(1 for s in ACTIVE_SURFACE if surf.get(s["name"], {}).get("status") == "issues")
     return done, issues
 
 
 def surface_summary(st):
     surf = st.get("surface", {})
     lines = []
-    for s in SURFACE:
+    for s in ACTIVE_SURFACE:
         rec = surf.get(s["name"], {})
         stt = rec.get("status", "pending")
         extra = f" (clean_audits={rec.get('clean_count', 0)})" if rec.get("clean_count") else ""
@@ -911,7 +1041,7 @@ def rollback_branch(n, paths):
         run(["git", "clean", "-fd", "--", p])
 
 
-def gate_apply(mode, diff, n):
+def gate_apply(mode, diff, n, gate_cmd=None):
     paths = parse_diff_paths(diff)
     if not paths:
         return False, "no file paths in diff"
@@ -960,29 +1090,20 @@ def gate_apply(mode, diff, n):
             rollback_branch(n, paths)
             return False, "/up check threw"
     else:
-        rc, out = run(["docker", "compose", "--profile", "test", "run", "--rm",
-                       "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
-                       "bundle", "exec", "rubocop"] + allowed, timeout=900)
-        if rc != 0:
-            rollback_branch(n, paths)
-            # Filter out docker compose warnings to show actual rubocop errors
-            real_lines = [l for l in out.splitlines()
-                          if not l.startswith("time=") and "level=warning" not in l
-                          and "Container" not in l and "orphan" not in l.lower()]
-            summary = "\n".join(real_lines[-20:]) if real_lines else out[-600:]
-            return False, f"rubocop failed: {summary}"
-        rc, out = run(["docker", "compose", "--profile", "test", "run", "--rm",
-                       "-e", f"DATABASE_URL={TEST_DB}",
-                       "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
-                       "bundle", "exec", "rspec"], timeout=1200)
-        if rc != 0:
-            rollback_branch(n, paths)
-            # Extract failure lines from rspec output (failures appear before warnings/SimpleCov)
-            fail_lines = [l for l in out.split("\n") if "FAILED" in l or "Failure/Error" in l or "rspec" in l.lower() and "fail" in l.lower()]
-            if not fail_lines:
-                fail_lines = [l for l in out.split("\n") if "error" in l.lower() or "expected" in l.lower() or "got" in l.lower()]
-            summary = "\n".join(fail_lines[:10]) if fail_lines else out[-800:]
-            return False, f"rspec failed: {summary}"
+        cmds = gate_cmd or ACTIVE_GATE_CMD
+        for cmd in cmds:
+            # Append changed-file paths to rubocop for file-scoped linting
+            # (matches original behavior: rubocop runs per-patch, not full codebase).
+            run_cmd = cmd + allowed if "rubocop" in cmd else cmd
+            rc, out = run(run_cmd, timeout=1200)
+            if rc != 0:
+                rollback_branch(n, paths)
+                real_lines = [l for l in out.splitlines()
+                              if not l.startswith("time=") and "level=warning" not in l
+                              and "Container" not in l and "orphan" not in l.lower()]
+                summary = "\n".join(real_lines[-20:]) if real_lines else out[-600:]
+                cmd_name = cmd[-1] if cmd else "unknown"
+                return False, f"{cmd_name} failed: {summary}"
     run(["git", "add", "-A"])
     run(["git", "commit", "-m",
          f"Loop {mode} {n}: auto-gated patch [model loop]"])
@@ -1042,10 +1163,11 @@ async def main(client, app_state, config):
     repo = config.get("repo") or str(REPO)
     REPO = Path(repo)
 
+    profile = load_profile(REPO)
     st = state_load()
     iteration = st.get("iteration", 0) + 1
     os.makedirs(ROOT, exist_ok=True)
-    log(f"loop start repo={REPO}")
+    log(f"loop start repo={REPO} profile_subsystems={list(profile['subsystems'].keys())}")
 
     resolved, problems = await resolve_roles(client)
     while "EXECUTOR" not in resolved or "PLANNER" not in resolved:
@@ -1098,11 +1220,11 @@ async def _main_loop(client, app_state, st, iteration):
                 # Operator priorities outlive the surface checklist: keep the
                 # loop alive so directives keep executing after PROJECT
                 # COMPLETE. Delete PRIORITIES.md to let the loop retire.
-                log(f"surface complete ({done}/{len(SURFACE)}) but operator "
+                log(f"surface complete ({done}/{len(ACTIVE_SURFACE)}) but operator "
                     f"priorities remain - continuing under directive steering")
             else:
-                log(f"PROJECT COMPLETE - all {done}/{len(SURFACE)} required subsystems done")
-                app_state.loop_state = {"status": "complete", "iteration": iteration, "detail": f"{done}/{len(SURFACE)} done"}
+                log(f"PROJECT COMPLETE - all {done}/{len(ACTIVE_SURFACE)} required subsystems done")
+                app_state.loop_state = {"status": "complete", "iteration": iteration, "detail": f"{done}/{len(ACTIVE_SURFACE)} done"}
                 return
 
         # Elastic roles: re-probe the machines every iteration. If one goes
@@ -1139,8 +1261,8 @@ async def _main_loop(client, app_state, st, iteration):
 
         if st.get("forced_audit"):
             s = fs if (fs and fmode == "audit") else next(
-                (x for x in SURFACE if st.get("surface", {}).get(x["name"], {}).get("status")
-                 not in ("clean", "documented")), SURFACE[0])
+                (x for x in ACTIVE_SURFACE if st.get("surface", {}).get(x["name"], {}).get("status")
+                 not in ("clean", "documented")), ACTIVE_SURFACE[0])
             mode, target_sub = "audit", s["name"]
             task, files = audit_task(s)
             st["forced_audit"] = False
@@ -1181,8 +1303,8 @@ async def _main_loop(client, app_state, st, iteration):
                     # Directive files may sit outside the surface map (e.g.
                     # lib/). Keep them — borrow only a subsystem name for
                     # bookkeeping so the audit result is recorded somewhere.
-                    s = fs or next((x for x in SURFACE
-                                    if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), SURFACE[0])
+                    s = fs or next((x for x in ACTIVE_SURFACE
+                                    if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), ACTIVE_SURFACE[0])
                     target_sub = s["name"]
                 task = plan.get("task") or f"{mode} task for iteration {iteration}"
             elif fs:
@@ -1386,11 +1508,11 @@ async def _main_loop(client, app_state, st, iteration):
         state_save(st)
         done_n, issues_n = surface_counts(st)
         log(f"iter {iteration} mode={mode} outcome={outcome} detail={detail} "
-            f"surface={done_n}/{len(SURFACE)} done issues={issues_n}")
+            f"surface={done_n}/{len(ACTIVE_SURFACE)} done issues={issues_n}")
         app_state.loop_state = {
             "status": "running", "iteration": iteration,
             "detail": f"{mode} -> {outcome}: {detail}",
-            "surface": f"{done_n}/{len(SURFACE)} done, {issues_n} issues",
+            "surface": f"{done_n}/{len(ACTIVE_SURFACE)} done, {issues_n} issues",
         }
         backoff_seconds = 60
         iteration += 1
