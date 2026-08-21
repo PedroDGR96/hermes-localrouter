@@ -130,6 +130,13 @@ SURFACE_BY_NAME = {s["name"]: s for s in SURFACE}
 # ROLE RESOLUTION (elastic: roles follow machine availability)
 # ----------------------------------------------------------------------
 
+LAST_RESOLVE_STATE = {}
+
+# role -> (model, url) of the last candidate that produced usable output.
+# Checked first so a weak primary doesn't re-cost us its failure latency on
+# every iteration; cleared implicitly when the machine drops off the list.
+STICKY_CANDIDATES = {}
+
 BACKEND_URLS = {
     "mi50": "http://127.0.0.1:1234",
     "rx6600": "http://192.168.0.245:1234",
@@ -207,13 +214,15 @@ async def resolve_roles(client):
     Returns ({ROLE: (model, url)}, [problems]). Explicit <ROLE>_MODEL wins
     over everything and routes through the router. Otherwise each role walks
     its preference list and binds to the first reachable machine with an LLM
-    (currently-loaded model preferred; otherwise the first downloaded one,
-    which LM Studio JIT-loads on demand).
+    (currently-loaded models preferred, best match by ROLE_MODEL_HINTS;
+    otherwise the first downloaded one, which LM Studio JIT-loads on demand).
     """
+    global LAST_RESOLVE_STATE
     resolved, problems = {}, []
     state = {}
     for key, base in BACKEND_URLS.items():
         state[key] = await machine_models(client, base)
+    LAST_RESOLVE_STATE = state
 
     for role in ("EXECUTOR", "REVIEWER", "PLANNER"):
         explicit = os.environ.get(f"{role}_MODEL")
@@ -251,6 +260,36 @@ def bind_roles(resolved):
         EXECUTOR_MODEL, EXECUTOR_URL = resolved["EXECUTOR"]
     if "REVIEWER" in resolved:
         REVIEWER_MODEL, REVIEWER_URL = resolved["REVIEWER"]
+
+
+def role_candidates(role):
+    """Ordered [(model, url)] across this role's preferred online machines.
+
+    Used for escalation: a role that keeps failing on its primary machine can
+    retry on the next preference (e.g. planner gives up on a small fast model
+    and escalates to the big one) without waiting for the next rebind.
+    """
+    out = []
+    seen = set()
+    explicit = os.environ.get(f"{role}_MODEL")
+    if explicit:
+        return [(explicit, ROUTER_URL)]
+    for key in role_prefs(role):
+        base = BACKEND_URLS.get(key)
+        if not base or base in seen:
+            continue
+        ms = LAST_RESOLVE_STATE.get(key)
+        if not ms:
+            continue  # machine unreachable at last probe
+        model = pick_model(ms[0], role) or ms[1]
+        if model:
+            seen.add(base)
+            out.append((model, f"{base}/v1/chat/completions"))
+    sticky = STICKY_CANDIDATES.get(role)
+    if sticky and sticky in out:
+        out.remove(sticky)
+        out.insert(0, sticky)
+    return out
 
 
 def roles_changed(resolved):
@@ -1055,9 +1094,16 @@ async def _main_loop(client, app_state, st, iteration):
             return
         if surface_done(st):
             done, _ = surface_counts(st)
-            log(f"PROJECT COMPLETE - all {done}/{len(SURFACE)} required subsystems done")
-            app_state.loop_state = {"status": "complete", "iteration": iteration, "detail": f"{done}/{len(SURFACE)} done"}
-            return
+            if priority_directives():
+                # Operator priorities outlive the surface checklist: keep the
+                # loop alive so directives keep executing after PROJECT
+                # COMPLETE. Delete PRIORITIES.md to let the loop retire.
+                log(f"surface complete ({done}/{len(SURFACE)}) but operator "
+                    f"priorities remain - continuing under directive steering")
+            else:
+                log(f"PROJECT COMPLETE - all {done}/{len(SURFACE)} required subsystems done")
+                app_state.loop_state = {"status": "complete", "iteration": iteration, "detail": f"{done}/{len(SURFACE)} done"}
+                return
 
         # Elastic roles: re-probe the machines every iteration. If one goes
         # down, its roles rebind to whoever is still online; if ALL machines
@@ -1099,47 +1145,62 @@ async def _main_loop(client, app_state, st, iteration):
             task, files = audit_task(s)
             st["forced_audit"] = False
         else:
+            # Planner escalation: walk the role's candidate machines in
+            # preference order (fast small model first, big model as the
+            # escalator). A weak model that keeps emitting unparseable plans
+            # hands over to the next candidate instead of degrading the whole
+            # iteration to the deterministic fallback.
+            prompt = planner_prompt(st, head, await asyncio.to_thread(git_status_count))
+            candidates = role_candidates("PLANNER") or [(PLANNER_MODEL, PLANNER_URL)]
             plan = None
-            for plan_try in range(3):
-                praw = await chat(client, PLANNER_MODEL,
-                                  planner_prompt(st, head, await asyncio.to_thread(git_status_count)),
-                                  max_tokens=3000, temperature=0.2, tries=5,
-                                  url=PLANNER_URL)
-                plan = parse_planner(praw)
+            for cand_model, cand_url in candidates:
+                for plan_try in range(2):
+                    praw = await chat(client, cand_model, prompt,
+                                      max_tokens=3000, temperature=0.2, tries=5,
+                                      url=cand_url)
+                    plan = parse_planner(praw)
+                    if plan:
+                        break
+                    log(f"planner response unparseable "
+                        f"({cand_model}@{cand_url} try {plan_try + 1}/2)")
                 if plan:
+                    if (cand_model, cand_url) != (PLANNER_MODEL, PLANNER_URL):
+                        log(f"planner escalated to {cand_model}@{cand_url}")
+                    STICKY_CANDIDATES["PLANNER"] = (cand_model, cand_url)
                     break
-                log(f"planner response unparseable (try {plan_try + 1}/3)")
-            if plan:
-                if fmode == "patch" and fs:
-                    mode = "patch"
+            plan_files = [f for f in ((plan or {}).get("files") or [])
+                          if isinstance(f, str) and (REPO / f).is_file()] if plan else []
+            if plan and plan_files:
+                # A valid LLM plan (steered by PRIORITIES.md when present)
+                # wins over surface rotation — operator directives must not be
+                # silently overridden by the subsystem checklist.
+                mode = plan["mode"] if plan["mode"] in ("patch", "audit", "demo", "watch") else "patch"
+                files = plan_files[:6]
+                target_sub = subsystem_for(files)
+                if mode == "audit" and not target_sub:
+                    # Directive files may sit outside the surface map (e.g.
+                    # lib/). Keep them — borrow only a subsystem name for
+                    # bookkeeping so the audit result is recorded somewhere.
+                    s = fs or next((x for x in SURFACE
+                                    if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), SURFACE[0])
+                    target_sub = s["name"]
+                task = plan.get("task") or f"{mode} task for iteration {iteration}"
+            elif fs:
+                if plan is None:
+                    log("planner unavailable - using deterministic fallback")
+                # Skip subsystems with too many recent patch failures
+                fs_rec = st.get("surface", {}).get(fs["name"], {})
+                if fmode == "patch" and fs_rec.get("patch_attempts", 0) >= 2:
+                    log(f"subsystem {fs['name']} has {fs_rec['patch_attempts']} failed patches - forcing audit")
+                    mode = "audit"
                     target_sub = fs["name"]
-                    task, files = patch_task(fs, st)
+                    task, files = audit_task(fs)
                 else:
-                    mode = plan["mode"]
-                    files = [f for f in (plan.get("files") or []) if (REPO / f).is_file()]
-                    target_sub = subsystem_for(files)
-                    if mode == "audit" and not target_sub:
-                        s = fs or next((x for x in SURFACE
-                                        if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), SURFACE[0])
-                        target_sub = s["name"]
-                        files = s["files"][:3]
-                    task = plan.get("task") or f"{mode} task for iteration {iteration}"
+                    mode = fmode
+                    target_sub = fs["name"]
+                    task, files = (audit_task(fs) if fmode == "audit" else patch_task(fs, st))
             else:
-                log("planner unavailable - using deterministic fallback")
-                if fs:
-                    # Skip subsystems with too many recent patch failures
-                    fs_rec = st.get("surface", {}).get(fs["name"], {})
-                    if fmode == "patch" and fs_rec.get("patch_attempts", 0) >= 2:
-                        log(f"subsystem {fs['name']} has {fs_rec['patch_attempts']} failed patches - forcing audit")
-                        mode = "audit"
-                        target_sub = fs["name"]
-                        task, files = audit_task(fs)
-                    else:
-                        mode = fmode
-                        target_sub = fs["name"]
-                        task, files = (audit_task(fs) if fmode == "audit" else patch_task(fs, st))
-                else:
-                    mode, task, files = DEFAULT_TASKS["watch"][0], DEFAULT_TASKS["watch"][1], []
+                mode, task, files = DEFAULT_TASKS["watch"][0], DEFAULT_TASKS["watch"][1], []
         task = task or f"{mode} task for iteration {iteration}"
 
         # Calculate target file line count for size-aware prompt
