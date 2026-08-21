@@ -143,7 +143,10 @@ BACKEND_URLS = {
 # next iteration.
 DEFAULT_PREFS = {
     "EXECUTOR": ["mi50", "rtx5050", "rx6600"],
-    "PLANNER": ["mi50", "rtx5050", "rx6600"],
+    # Light roles ride the fastest available secondary; the spare takes them
+    # only when it's gone. Sequential phases mean planner/reviewer never
+    # contend for the same slot.
+    "PLANNER": ["rtx5050", "rx6600", "mi50"],
     "REVIEWER": ["rtx5050", "rx6600", "mi50"],
 }
 
@@ -1076,7 +1079,7 @@ async def _main_loop(client, app_state, st, iteration):
         else:
             praw = await chat(client, PLANNER_MODEL,
                               planner_prompt(st, head, await asyncio.to_thread(git_status_count)),
-                              max_tokens=800, temperature=0.2, tries=5,
+                              max_tokens=3000, temperature=0.2, tries=5,
                               url=PLANNER_URL)
             plan = parse_planner(praw)
             if plan:

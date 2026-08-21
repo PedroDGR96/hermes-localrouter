@@ -1,50 +1,50 @@
 # Operator priorities — work IN ORDER, one per iteration
 
-Context: this repo (garage-ops) is a fork of foodtruck-ops-v2 that fell behind.
-The reference implementation for each directive below lives at
-`/home/pedrp/Desktop/foodtruck-ops-v2`. Read the reference file AND its spec
-file first (`spec/**` mirrors `app/**`), then port. Do NOT invent behavior —
-port what the reference does, adapted to this repo's naming.
+Repo: /home/pedrp/Desktop/foodtruck-ops-v2 (target). Reference repo (read-only):
+/home/pedrp/Área de trabalho/Traycer Workspace/garage-ops — commit 278b221
+("Garage polish rounds 1-10") holds the reference implementations and specs.
+Port each feature into foodtruck-ops-v2 with specs, keep bin/ci green
+(rubocop + brakeman + rspec, 95% per-file coverage floor). Commit prefix: `phase-a:`.
 
-## 1. Port transactional payments + partially_paid into order-lifecycle
-Reference: `/home/pedrp/Desktop/foodtruck-ops-v2/app/services/order_lifecycle.rb`
-Port: `record_payment!` wrapped in a transaction with `order.lock!` (prevents
-concurrent double-pay), paid-sum computed inside the transaction after saving,
-support for `partially_paid` payment_status (plain varchar column — NO
-migration needed), cancel allowed from `partially_paid`.
-Acceptance: ported specs from
-`foodtruck-ops-v2/spec/services/order_lifecycle_spec.rb` covering concurrent
-payment protection and partial payments pass here; full rspec green; rubocop
-clean. Commit prefix: `phase-a:`.
+## 1. Order list status filter tabs
+Reference: garage app/controllers/orders_controller.rb line 7 (`where(status: params[:status])`),
+garage app/views/orders/index.html.erb (filter tabs block), garage spec/requests/orders_spec.rb (+30 lines).
+Port: status filter in OrdersController#index + filter tab UI on orders index; port/adapt the orders_spec filter examples.
+Acceptance: filtering by each status works, combined with existing pagination; full bin/ci green.
 
-## 2. Port cart line dedup + tenant guard into cart-checkout
-Reference: `/home/pedrp/Desktop/foodtruck-ops-v2/app/services/order_cart.rb`
-Port: `find_existing_line` + `same_addon_set?` (addon-aware line merging),
-cross-tenant customer guard (raise unless `customer.business_id ==
-order.business_id`), `order.order_item_addons.reload` before total recompute.
-Acceptance: ported specs from
-`foodtruck-ops-v2/spec/services/order_cart_spec.rb` pass; full rspec green;
-rubocop clean. Commit prefix: `phase-a:`.
+## 2. Weekly revenue/orders on dashboard
+Reference: garage app/controllers/home_controller.rb (+4 lines), garage app/views/home/index.html.erb,
+garage spec/requests/home_spec.rb (+12 lines).
+Port: weekly aggregates (revenue, order count) computed in HomeController#index and displayed on the dashboard.
+Acceptance: dashboard shows week-to-date numbers; home_spec covers them; bin/ci green.
 
-## 3. Port audit_log normalization + daily_report query fixes
-References: `/home/pedrp/Desktop/foodtruck-ops-v2/app/models/audit_log.rb`,
-`/home/pedrp/Desktop/foodtruck-ops-v2/app/services/daily_report.rb`
-Port: metadata key normalization on init (`transform_keys(&:to_sym)` when
-string keys present), nil-safe report sums, `.distinct(:order_id)` on the
-paying-customers query, deterministic top-products ordering
-(`Arel.sql("SUM(line_total) DESC")`).
-Acceptance: ported spec cases pass; full rspec green; rubocop clean.
-Commit prefix: `phase-a:`.
+## 3. Print button + print CSS on order ticket
+Reference: garage app/views/orders/_ticket.html.erb (+7/-1), garage app/assets/tailwind/application.css (+6).
+Port: print button on the ticket partial and the @media print CSS rules.
+Acceptance: ticket renders print controls; spec asserts button presence; bin/ci green.
+
+## 4. Customer stats on customers index
+Reference: garage app/controllers/customers_controller.rb (+5 lines: order_count, total_spent),
+garage app/views/customers/index.html.erb.
+Port: per-customer order count and total spent columns.
+Acceptance: customers index shows both stats; request spec covers aggregation incl. zero-order customer; bin/ci green.
+
+## 5. Date navigation on daily report
+Reference: garage app/views/daily_reports/show.html.erb (+8/-3 prev/next day links),
+garage spec/requests/daily_reports_spec.rb (+12 lines).
+Port: previous/next day navigation around the report date.
+Acceptance: nav links move ±1 day; daily_reports_spec covers both directions; bin/ci green.
+
+## 6. POS link on customer show
+Reference: garage app/views/customers/show.html.erb (+1 line).
+Port: link from customer page to POS/new-order flow pre-filled with that customer.
+Acceptance: link present and routes correctly; covered by an existing or new request spec; bin/ci green.
+
+## Explicitly skipped (do NOT port)
+- payment_status column on orders list — foodtruck already has it (app/views/orders/index.html.erb lines 16/34).
+- Standalone PaymentsController — foodtruck's order_payment_controller.rb already covers payment UX.
 
 ## Rules for all directives
-- One directive per iteration, and keep patches SMALL: prefer several small
-  iterations over one big rewrite. Port method-by-method; never regenerate a
-  whole file when a surgical change suffices.
-- Every line you touch needs a spec — the coverage gate rejects otherwise.
-- HARD RULE: a directive that fails its gate TWICE must be parked immediately:
-  append findings to WORK_LOG.md and move to the next directive. Do not retry
-  a parked directive unless an audit produced new information.
-- Never touch Gemfile, migrations, structure.sql, or config/.
-- Never modify files outside app/ and spec/ except WORK_LOG.md append.
-- When ALL three directives are done (or parked), append "PHASE-A COMPLETE"
-  (noting which were parked) to WORK_LOG.md and return to normal planning.
+One directive per iteration; small surgical patches; spec every touched line; park after 2 gate
+failures and log to WORK_LOG.md; never touch Gemfile/migrations/structure.sql/config EXCEPT where a
+directive explicitly says so; append "PHASE-A3 COMPLETE" to WORK_LOG.md when all directives are done.

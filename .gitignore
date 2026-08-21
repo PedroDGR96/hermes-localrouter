@@ -32,3 +32,4 @@ benchmark-results.json
 patch-*.diff
 loop_state*.json
 *.session
+state.json
