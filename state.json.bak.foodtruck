@@ -1,0 +1,132 @@
+{
+  "iteration": 66,
+  "history": [
+    {
+      "iteration": 57,
+      "mode": "audit",
+      "outcome": "issues subsystem audit-log flagged (1288 chars)"
+    },
+    {
+      "iteration": 58,
+      "mode": "patch",
+      "outcome": "failed patch rejected: main working tree not clean: M app/controllers/authenticated_controller.rb\n M app/controllers/home_controller.rb\n M app/models/business.rb\n M app/mod"
+    },
+    {
+      "iteration": 59,
+      "mode": "audit",
+      "outcome": "issues subsystem audit-log flagged (1026 chars)"
+    },
+    {
+      "iteration": 60,
+      "mode": "patch",
+      "outcome": "failed patch rejected: main working tree not clean: M  app/controllers/authenticated_controller.rb\nM  app/controllers/home_controller.rb\nM  app/models/business.rb\nM  app/mo"
+    },
+    {
+      "iteration": 61,
+      "mode": "audit",
+      "outcome": "issues subsystem audit-log flagged (511 chars)"
+    },
+    {
+      "iteration": 62,
+      "mode": "patch",
+      "outcome": "failed patch rejected: rspec failed: Failure/Error: NO_FIX"
+    },
+    {
+      "iteration": 63,
+      "mode": "audit",
+      "outcome": "issues subsystem web-surface flagged (870 chars)"
+    },
+    {
+      "iteration": 64,
+      "mode": "patch",
+      "outcome": "failed patch rejected: rspec failed:      Failure/Error: expect(response).to have_http_status(:not_found)"
+    },
+    {
+      "iteration": 65,
+      "mode": "audit",
+      "outcome": "issues subsystem web-surface flagged (613 chars)"
+    },
+    {
+      "iteration": 66,
+      "mode": "audit",
+      "outcome": "issues subsystem web-surface flagged (1058 chars)"
+    }
+  ],
+  "consecutive_failures": 30,
+  "forced_audit": false,
+  "surface": {
+    "order-lifecycle": {
+      "last_findings": "- **N+1 query in `kitchen_queue` scope**: The scope uses `.includes(order_items: :order_item_addons)` but the `Arel.sql(\"CASE kitchen_status WHEN 'in_progress' THEN 0 ELSE 1 END\")` ordering is not preloaded, causing N+1 queries when iterating over results.\n- **Missing coverage for `recalculate_totals!` edge cases**: No tests cover orders with zero items or all items having quantity=0; the method would return nil subtotal and potentially incorrect totals.\n- **Illegal state transition in `record_payment!`**: If an order is already `paid` and another payment is recorded, the method raises `IllegalTransition` but doesn't handle the case where the payment should be added to an existing paid order (e.g., duplicate payments).\n- **Payment status inconsistency bypass**: The `transition!` method uses `order.update_columns(payment_status: :paid)` which bypasses validations; if there's a bug in payment recording, this could leave orders with inconsistent payment statuses.\n- **OrderService failure handling gap**: If capture fails and refund also fails, the method returns a failure message without any cleanup on the order or payments, leaving orders in an inconsistent state.\n- **Cash payments in closed shifts not handled during refunds**: The `refund_touches_closed_shift?` method detects cash payments in closed shifts but there's no corresponding logic to handle this case during refunds, potentially causing issues with shift reconciliation.\n- **Order model validation context gap**: The `payment_status_consistent` validation uses `Current.business`, which might not exist during background jobs or API calls without a current business context, leading to inconsistent validations.\n- **Order creation totals validation gap**: The `totals_consistent` validation only checks when persisted? and total_changed? || subtotal_changed?, meaning it won't be checked during creation if both fields are nil initially.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 3
+    },
+    "cart-checkout": {
+      "last_findings": "- **N+1 query pattern**: `order_cart.rb` uses `order.order_items.loaded? ? order.order_items.to_a.find { ... } : order.order_items.find_by(...)` in both `add_item` and `find_item_in_cart`. This loads the entire association into memory on every call, causing N+1 queries for large carts.\n- **Missing business validation for variants**: `ensure_same_business!` checks `product.business_id == order.business_id` but does not validate that a provided variant belongs to the same business (`variant&.business_id == order.business_id`). A user could add a variant from another business by passing its ID directly.\n- **Potential recursion in callbacks**: `order_item_addon.rb` calls `order_item&.refresh_line_total!` on every save/destroy, which itself may trigger further callbacks on the order item and potentially cause recursive recalculations if not properly guarded.\n- **Edge case in quick_create_customer**: The method does not handle potential validation errors from creating a new customer (e.g., duplicate email), leaving the order in an inconsistent state with a partially created customer record.\n- **Missing coverage for edge cases**: No tests visible for invalid inputs, concurrent modifications, business isolation violations, or illegal state transitions (e.g., modifying a completed order's cart).\n- **State transition issue**: `set_order_type` does not validate that the change is allowed based on current state (e.g., cannot change from completed to draft), potentially allowing illegal state transitions.\n- **Performance concern in recompute_totals_in_memory**: The method reloads all order items and add-ons via `.reload`, which could be expensive for large orders. Consider using cached totals or incremental updates instead.\n- **Data integrity gap**: `build_new_item` does not validate that quantity is within any defined limits (e.g., maximum item quantity per order), potentially allowing unrealistic quantities to be added.\n- **Concurrency issues**: No explicit concurrency controls in cart operations, which could lead to race conditions when multiple users try to modify the same cart simultaneously.\n- **Missing error handling**: Several methods lack proper error handling for database constraints or validation failures, potentially leaving the application in an inconsistent state.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "menu-catalog": {
+      "last_findings": "- **N+1 query risk**: When `eager_load` is false in MenuQuery, no image attachment or other associations are loaded at all. Views accessing product.image or product.product_variants without explicit includes will cause N+1 queries. The `with_attachments` scope on Product only handles images, not the other associations that MenuQuery eagerly loads when eager_load=true.\n- **Inefficient category grouping**: Using Ruby's select for category grouping instead of ActiveRecord's group_by could be slow with large product catalogs (thousands of products).\n- **Missing coverage**: No test files are provided for MenuQuery or Product validations/scopes. The absence of tests means we can't verify correctness, especially around edge cases like empty product lists, search with no results, etc.\n- **Potential cache key issue**: If `Business.unscoped.where(id: business.id).pick(:menu_version)` returns nil (unlikely but possible), the cache key would include nil, potentially causing unexpected behavior or cache misses.\n- **Incomplete eager loading scope**: The `with_attachments` scope on Product only includes image_attachment: :blob, but MenuQuery also eagerly loads product_variants and product_addon_groups when eager_load=true. This inconsistency could lead to N+1 queries for those associations if accessed later without explicit includes.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "web-surface": {
+      "status": "documented",
+      "clean_count": 0,
+      "issues_count": 3,
+      "patch_attempts": 2,
+      "last_findings": "- orders_controller.rb line 20: `@order.order_events.order(created_at: :desc)` could cause an N+1 query if there are many events per order; should use `.includes(:order_events)`.\n- crash_registers_controller.rb line 9: `CashRegister.open.find_by(user: current_user)` could cause an N+1 query if there are many open registers; should use `.includes(:user)`.\n- orders_controller.rb lines 23-30, 45-52, 67-74: Rescue blocks for illegal transitions exist but without tests to verify these paths are covered, it's hard to say they're properly tested.\n- crash_registers_controller.rb line 19: The `create` action uses `CashRegisterService.open!`, which is good practice, but without seeing the service object, I can't verify it handles edge cases properly (e.g., duplicate registrations).\n- menu_controller.rb line 6: Uses `MenuQuery.call(business: Current.business, query: @query)`. This looks fine for RLS/tenancy since it's scoped to the business. However, without seeing the MenuQuery class, I can't verify it handles edge cases properly (e.g., empty queries)."
+    },
+    "cash-register": {
+      "last_findings": "- **Partial refund ledger**: `CashRegisterLedger.record_refunds!` lacks transaction wrapping; if any payment's cash_register is nil or movement save fails, some refunds remain unrecorded in the cash drawer with no reconciliation flag.\n- **Concurrent shift open race**: `CashRegisterService.open!` does not use optimistic locking or a unique constraint on `cash_registers.current_shift`; two simultaneous opens can create overlapping shifts and double-count opening amounts.\n- **Illegal state transition \u2014 refund on closed register without ownership check**: The ledger records expense movements for refunds regardless of whether the target register is closed; closed-shift refunds should require the owner role (as noted in the comment) but no authorization guard exists, allowing any actor to flag a closed register's reconciliation as drifted.\n- **Business timezone fallback silently swallows errors**: `BusinessDay.window` falls to Time.zone when `business.timezone` is nil or invalid instead of raising; this can produce incorrect daily windows for businesses with missing timezone configuration.\n- **N+1 query risk in refund ledger loop**: `record_refunds!` iterates over payments and accesses `payment.cash_register` without preloading the association; if called with many payments, each iteration triggers a separate query to the cash_registers table.\n- **Missing audit log for failed movements**: If `movement.save!` raises an exception in `record_movement!`, no audit record is created even though the attempted movement was logged in memory; this leaves gaps in audit trails for rejected cash entries.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 3
+    },
+    "payments": {
+      "last_findings": "FINDINGS_START\n- **N+1 query**: `cannot_exceed_order_balance` validation sums all successful payments per order on every create/update, creating O(n) complexity that scales poorly as orders accumulate more transactions.\n- **Missing coverage**: No test suite visible for mock_payment_gateway.rb; without tests we cannot verify edge cases like invalid auth tokens or error handling paths.\n- **State transition gap**: Payment model lacks intermediate states (authorized/captured); payments jump directly from unsaved to succeeded, risking unauthorized captures if the gateway returns success before merchant confirmation.\n- **Validation flaw**: `cannot_exceed_order_balance` doesn't account for refunds; a refunded order could accept new payments exceeding its original total minus refund amount.\n- **Mock limitations**: MockPaymentGateway simulates only happy paths with no failure scenarios, timeouts, or idempotency checks - insufficient for integration testing real payment flows.\n- **Input validation gap**: Neither PaymentGateway nor MockPaymentGateway validate inputs (e.g., negative amounts); invalid data would pass through without raising errors.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "daily-reports": {
+      "last_findings": "- **N+1 / inefficient subqueries**: `by_method` and `by_product` each call `orders.select(:id)`, generating two separate subqueries for the same order IDs. This is an avoidable N+1 pattern that could be collapsed into a single join or batched query.\n- **Edge case \u2014 nil date**: `self.call(business, date = nil)` and `initialize` accept `date = nil`. The code passes this directly to `BusinessDay.window(business, date)`, which may raise an error or return unexpected results if the window method doesn't handle nil. This should be documented or guarded with a default (e.g., `Time.current`).\n- **Missing coverage**: No test files are visible for `DailyReport`. Complex services that aggregate data across orders, payments, and registers require thorough unit tests covering edge cases (empty windows, no payments, multiple shifts) to prevent regressions.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "integrations": {
+      "last_findings": "- Contract classes `app/integrations/fiscal_provider.rb` and `app/integrations/maps_provider.rb` have methods that raise `NotImplementedError`. While this is expected for base/contract classes, these should ideally be documented or handled with proper error messages to distinguish between \"not implemented\" vs \"invalid arguments\".\n- No obvious RLS/telancy violations found in the provided code. The model correctly includes both `BusinessScoped` and `TenantChild`, and uniqueness validation on `provider_key` is properly scoped to `business_id`.\n- Potential missing coverage: Contract classes with NotImplementedError methods should have test coverage for error handling paths, though no tests are visible in the context.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "tenancy-rls": {
+      "last_findings": "- N+1 query potential: `current_business_id` in lib/tenancy.rb queries the database every time it's called; if invoked within loops or frequently during request processing, this could cause performance issues. Consider caching Current.business_id when available instead of querying each time.\n- Missing comprehensive tests for edge cases: The complex exception handling and transaction logic in `with_business` (lib/tenancy.rb) requires thorough testing including nested tenancy contexts, business not found scenarios, invalid business_id formats, and exception propagation during yield. Without explicit test coverage, these edge cases may be untested.\n- Potential inconsistency between local session variable and database state: After a transaction rollback in `with_business`, the local business_id setting might remain inconsistent with the actual database state if subsequent requests or background jobs rely on this local session variable without re-querying the database. This could lead to incorrect scoping in future operations.\n- Default_scope raising error during application boot/background jobs: The default_scope in BusinessScoped (app/models/concerns/business_scoped.rb) uses `Current.business_id!` which will raise an error if Current.business_id is nil. This could cause issues during application boot or in background jobs where Current hasn't been set up yet, potentially breaking model instantiation or query execution.\n- Missing validation for business existence: The `with_business` method checks that the business exists but doesn't validate that it belongs to a valid tenant (if there were multiple tenants). While this might not be an issue for single-business models, it could become problematic if the system evolves to support multi-tenant scenarios in the future.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "auth-users": {
+      "last_findings": "- **RLS/tenancy violation**: Token.authenticate(raw) uses find_by(token_digest: digest(raw)) without scoping by business_id or user_id. While documented as intentional for pre-authentication lookup, this means tokens from one business could theoretically authenticate against another if there's a SHA-256 collision (extremely unlikely but possible). Consider adding a composite index on token_digest + business_id and verifying the authentication flow always validates the token belongs to the expected business after auth completes.\n- **N+1 query potential**: Token.authenticate(raw) returns a single token, but controller authorization checks typically need the associated user and business objects. Without explicit includes(:user, :business) in the find_by or eager loading in the controller, this creates an N+1 query pattern when authenticating multiple requests.\n- **Missing state cleanup**: Tokens with expires_at set can remain active indefinitely after expiration if active=true is never manually revoked. There's no automatic cleanup job or callback that sets active=false on expired tokens, creating a potential security window where expired tokens remain usable until manual intervention.\n- **No tests shown**: Zero test coverage visible for Token model (authentication, scope validation, expiration logic) and Current business context (thread safety, nil handling). The controller AuthenticatedController also lacks any test examples despite being the primary auth entry point.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "customers-delivery": {
+      "last_findings": "- **Missing analysis**: `app/models/delivery_address.rb` is listed in the task but not included in the provided context; cannot audit for RLS/tenancy violations or state transitions related to delivery addresses.\n- **Incomplete Delivery model visibility**: The `Delivery` model only shows an enum and a belongs_to association with no explicit state transition methods (e.g., `transition_to_delivered!`, `can_be_out_for_delivery?`). Without seeing these, illegal state transitions cannot be verified as prevented \u2014 this is a potential RLS/tenancy gap.\n- **Phone normalization edge case**: `Customer.normalize_phone` strips non-digits and removes leading zeros/55s but does not validate that the resulting string matches a valid Brazilian phone format (e.g., 10 or 11 digits starting with 5). Invalid digit sequences could pass validation, risking data integrity.\n- **Customer search performance concern**: The `search` scope uses ILIKE with pattern matching on both name and phone columns without an index hint; on large customer tables this query may be slow (N+1 scan) though not strictly a bug.",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    },
+    "audit-log": {
+      "last_findings": "- Missing coverage: no tests for `AuditLog` model in any spec file\n- Security risk: `metadata` parameter accepts arbitrary hash without sanitization; could allow JSON injection or serialization issues if attacker-controlled\n- No index on `action` or `resource` columns \u2014 queries filtering by action type/resource type will be full table scans as volume grows\n- `resource_id` stored as string (not integer) \u2014 may cause type casting mismatches when used in joins or comparisons with integer foreign keys elsewhere",
+      "issues_count": 3,
+      "status": "documented",
+      "patch_attempts": 2
+    }
+  }
+}
