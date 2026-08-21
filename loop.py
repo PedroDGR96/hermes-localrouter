@@ -1009,15 +1009,18 @@ async def main(client, app_state, config):
     log(f"loop start repo={REPO}")
 
     resolved, problems = await resolve_roles(client)
-    if "EXECUTOR" not in resolved or "PLANNER" not in resolved:
+    while "EXECUTOR" not in resolved or "PLANNER" not in resolved:
+        # Machines may still be booting (e.g. loop service starts before
+        # LM Studio after a reboot) — wait instead of dying and requiring
+        # a manual service restart.
         for p in problems:
             log(f"role unresolvable: {p}")
-        log("loop not starting - no online machine can serve the required "
-            "roles (they will be retried on next service start)")
-        app_state.loop_state = {"status": "error", "iteration": iteration,
+        log("loop waiting for machines - retrying in 60s")
+        app_state.loop_state = {"status": "waiting", "iteration": iteration,
                                 "detail": ("unresolved roles: "
                                            + "; ".join(problems))[:200]}
-        return
+        await asyncio.sleep(60)
+        resolved, problems = await resolve_roles(client)
 
     bind_roles(resolved)
     log(f"roles bound: planner={PLANNER_MODEL}@{PLANNER_URL} "
