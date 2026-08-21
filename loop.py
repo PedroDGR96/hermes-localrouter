@@ -162,12 +162,12 @@ def role_prefs(role):
 
 
 async def machine_models(client, base_url):
-    """(loaded_llm, first_downloaded_llm) on an LM Studio server, or None
-    if the machine is unreachable."""
+    """([loaded_llm_keys], first_downloaded_llm_key) on an LM Studio server,
+    or None if the machine is unreachable."""
     try:
         r = await client.get(f"{base_url}/api/v1/models", timeout=5)
         r.raise_for_status()
-        loaded, available = None, None
+        loaded, available = [], None
         for m in r.json().get("models", []):
             if m.get("type", "llm") != "llm":
                 continue
@@ -175,11 +175,30 @@ async def machine_models(client, base_url):
             if not key:
                 continue
             if m.get("loaded_instances"):
-                loaded = loaded or key
+                loaded.append(key)
             available = available or key
         return loaded, available
     except Exception:
         return None
+
+
+# When a machine has several models loaded, roles pick by hint order:
+# executor wants the biggest brain available, light roles the fastest.
+ROLE_MODEL_HINTS = {
+    "EXECUTOR": ("14b", "9b", "12b", "2b"),
+    "PLANNER": ("2b", "9b", "12b", "14b"),
+    "REVIEWER": ("2b", "9b", "12b", "14b"),
+}
+
+
+def pick_model(loaded, role):
+    """Best loaded model for a role given its hint order, else first loaded."""
+    hints = ROLE_MODEL_HINTS.get(role, ())
+    for h in hints:
+        for k in loaded:
+            if h in k.lower():
+                return k
+    return loaded[0] if loaded else None
 
 
 async def resolve_roles(client):
@@ -210,7 +229,7 @@ async def resolve_roles(client):
             ms = state.get(key)
             if not ms:
                 continue  # machine unreachable — try next preference
-            model = ms[0] or ms[1]
+            model = pick_model(ms[0], role) or ms[1]
             if model:
                 resolved[role] = (model, f"{base}/v1/chat/completions")
                 break
@@ -1077,11 +1096,16 @@ async def _main_loop(client, app_state, st, iteration):
             task, files = audit_task(s)
             st["forced_audit"] = False
         else:
-            praw = await chat(client, PLANNER_MODEL,
-                              planner_prompt(st, head, await asyncio.to_thread(git_status_count)),
-                              max_tokens=3000, temperature=0.2, tries=5,
-                              url=PLANNER_URL)
-            plan = parse_planner(praw)
+            plan = None
+            for plan_try in range(3):
+                praw = await chat(client, PLANNER_MODEL,
+                                  planner_prompt(st, head, await asyncio.to_thread(git_status_count)),
+                                  max_tokens=3000, temperature=0.2, tries=5,
+                                  url=PLANNER_URL)
+                plan = parse_planner(praw)
+                if plan:
+                    break
+                log(f"planner response unparseable (try {plan_try + 1}/3)")
             if plan:
                 if fmode == "patch" and fs:
                     mode = "patch"
