@@ -33,3 +33,5 @@ patch-*.diff
 loop_state*.json
 *.session
 state.json
+state_*.json
+watchdog.log

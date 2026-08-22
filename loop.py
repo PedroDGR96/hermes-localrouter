@@ -66,7 +66,9 @@ LOOP_API_KEY = os.environ.get("LOOP_API_KEY") or os.environ.get("HERMES_API_KEY"
 EXECUTOR_CTX_TOKENS = 165_000
 EXECUTOR_FEED_CHARS = int(EXECUTOR_CTX_TOKENS * 0.4 * 4)
 EXECUTOR_FILE_CHARS = int(EXECUTOR_FEED_CHARS / 6)
-STATE_F = ROOT / "state.json"
+# State is scoped per target repo so switching LOOP_REPO (e.g. garage -> foodtruck)
+# never resumes another repo's iteration counter or pending targets.
+STATE_F = ROOT / ("state_%s.json" % re.sub(r"[^A-Za-z0-9]+", "_", str(REPO)).strip("_")[-48:])
 ACTIVITY_F = ROOT / "activity.log"
 STOP_F = ROOT / "stop"
 FINDINGS_F = Path(os.environ.get(
@@ -143,35 +145,41 @@ PROFILES = {
     "/home/pedrp/Desktop/foodtruck-ops-v2": {
         "subsystems": {
             "tenancy": [
-                "lib/tenancy.rb", "app/core/lib/tenancy.rb",
+                "app/core/lib/tenancy.rb",
                 "app/core/models/concerns/business_scoped.rb",
                 "app/core/models/concerns/tenant_child.rb",
-                "app/models/business.rb"],
+                "app/core/models/business.rb"],
             "identity-access": [
                 "app/models/user.rb", "app/models/token.rb",
                 "app/controllers/authenticated_controller.rb",
                 "app/controllers/application_controller.rb"],
             "order-shell": [
-                "app/models/order.rb", "app/models/order_item.rb",
-                "app/models/order_item_addon.rb", "app/models/order_event.rb",
-                "app/services/order_service.rb", "app/services/order_lifecycle.rb"],
+                "app/verticals/foodtruck/models/order.rb",
+                "app/verticals/foodtruck/models/order_item.rb",
+                "app/verticals/foodtruck/models/order_item_addon.rb",
+                "app/verticals/foodtruck/models/order_event.rb",
+                "app/verticals/foodtruck/services/order_service.rb", "app/verticals/foodtruck/services/order_lifecycle.rb"],
             "payments": [
-                "app/models/payment.rb", "app/integrations/payment_gateway.rb",
+                "app/verticals/foodtruck/models/payment.rb", "app/integrations/payment_gateway.rb",
                 "app/integrations/mock_payment_gateway.rb"],
             "audit": [
                 "app/models/audit_log.rb"],
             "reporting": [
                 "app/services/daily_report.rb", "app/services/business_day.rb"],
             "soft-delete": [
-                "app/models/concerns/soft_delete.rb", "app/models/category.rb",
-                "app/models/customer.rb", "app/models/product.rb",
-                "app/models/product_addon.rb", "app/models/product_addon_group.rb",
-                "app/models/product_variant.rb"],
+                "app/core/models/concerns/soft_delete.rb",
+                "app/verticals/foodtruck/models/category.rb",
+                "app/verticals/foodtruck/models/customer.rb",
+                "app/verticals/foodtruck/models/product.rb",
+                "app/verticals/foodtruck/models/product_addon.rb",
+                "app/verticals/foodtruck/models/product_addon_group.rb",
+                "app/verticals/foodtruck/models/product_variant.rb"],
             "cash-ops": [
-                "app/models/cash_register.rb", "app/models/cash_movement.rb",
-                "app/services/cash_register_service.rb",
-                "app/services/cash_register_ledger.rb",
-                "app/controllers/cash_registers_controller.rb"],
+                "app/verticals/foodtruck/models/cash_register.rb",
+                "app/verticals/foodtruck/models/cash_movement.rb",
+                "app/verticals/foodtruck/services/cash_register_service.rb",
+                "app/verticals/foodtruck/services/cash_register_ledger.rb",
+                "app/verticals/foodtruck/controllers/cash_registers_controller.rb"],
             "boundary-fence": [
                 "docs/CORE_CONTRACT.md", "spec/core/boundary_spec.rb",
                 "config/application.rb"],
@@ -183,6 +191,52 @@ PROFILES = {
              "test", "bundle", "exec", "rspec"],
         ],
         "priorities_file": Path(__file__).resolve().parent / "PRIORITIES.md",
+        # Tier-1 (app/core) is frozen by contract; hide it from planner menus.
+        "exclude_prefixes": ["app/core/", "spec/core/"],
+        "frozen_subsystems": ["tenancy", "boundary-fence"],
+        # Deterministic work queue when the LLM planner fails. Spec stubs are
+        # pre-committed so executors extend existing files (whole-file mode).
+        "fallback_tasks": [
+            ["Extend spec/services/order_characterization_spec.rb with a passing "
+             "characterization test of order total money math (read "
+             "app/verticals/foodtruck/services/order_service.rb first to learn the real API). "
+             "MUST start with require \"rails_helper\" and wrap all queries in "
+             "Tenancy.with_business(business). Use ONLY real model classes from the context.",
+             ["spec/services/order_characterization_spec.rb",
+              "app/verticals/foodtruck/services/order_service.rb", "app/verticals/foodtruck/models/order.rb",
+              "app/verticals/foodtruck/models/order_item.rb", "app/verticals/foodtruck/models/product_addon.rb"]],
+            ["Extend spec/services/cash_ledger_characterization_spec.rb with passing tests of "
+             "register opening balance and movement effects. "
+             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business, "
+             "use ONLY real classes/methods from the attached sources.",
+             ["spec/services/cash_ledger_characterization_spec.rb",
+              "app/verticals/foodtruck/services/cash_register_service.rb", "app/verticals/foodtruck/services/cash_register_ledger.rb",
+              "app/verticals/foodtruck/models/cash_register.rb", "app/verticals/foodtruck/models/cash_movement.rb"]],
+            ["AUDIT ONLY, no patches: check every app/verticals/foodtruck/controllers/*_controller.rb "
+             "action that loads a record by params[:id] and report any missing authorize! call.",
+             []],
+            ["Extend spec/verticals/foodtruck/models/payment_characterization_spec.rb with passing "
+             "tests of payment status transitions. "
+             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business.",
+             ["spec/verticals/foodtruck/models/payment_characterization_spec.rb",
+              "app/verticals/foodtruck/models/payment.rb"]],
+            ["AUDIT ONLY, no patches: sweep vertical controllers for strong-param permit lists "
+             "exposing business_id, user_id or money-object status fields; report file+line.",
+             []],
+            ["Extend spec/verticals/foodtruck/models/order_event_characterization_spec.rb with "
+             "passing tests of the event trail written on order creation/status change. "
+             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business.",
+             ["spec/verticals/foodtruck/models/order_event_characterization_spec.rb",
+              "app/verticals/foodtruck/models/order_event.rb", "app/verticals/foodtruck/models/order.rb"]],
+            ["AUDIT ONLY, no patches: search vertical models for .unscoped, unscoped find_by(id:) "
+             "in class methods, and raw SQL; report each hit with context.",
+             []],
+            ["Extend spec/models/business_scoped_characterization_spec.rb with passing tests that "
+             "BusinessScoped adds a business_id default scope and Current.business_id! raises unset. "
+             "MUST start with require \"rails_helper\".",
+             ["spec/models/business_scoped_characterization_spec.rb",
+              "app/core/models/concerns/business_scoped.rb", "app/core/models/current.rb"]],
+        ],
     },
 }
 
@@ -191,6 +245,9 @@ ACTIVE_SURFACE = []
 ACTIVE_SURFACE_BY_NAME = {}
 ACTIVE_GATE_CMD = []
 ACTIVE_PRIORITIES_FILE = None
+ACTIVE_EXCLUDE_PREFIXES = []
+ACTIVE_FALLBACK_TASKS = []
+ACTIVE_FROZEN_SUBSYSTEMS = ()
 
 
 def load_profile(repo_path):
@@ -200,6 +257,7 @@ def load_profile(repo_path):
     exact match is found, logging a warning.
     """
     global ACTIVE_SURFACE, ACTIVE_SURFACE_BY_NAME, ACTIVE_GATE_CMD, ACTIVE_PRIORITIES_FILE
+    global ACTIVE_EXCLUDE_PREFIXES, ACTIVE_FALLBACK_TASKS, ACTIVE_FROZEN_SUBSYSTEMS
     real = os.path.realpath(str(repo_path))
     profile = PROFILES.get(real)
     if profile is None:
@@ -211,6 +269,9 @@ def load_profile(repo_path):
     ACTIVE_SURFACE_BY_NAME = {s["name"]: s for s in ACTIVE_SURFACE}
     ACTIVE_GATE_CMD = profile["gate_cmd"]
     ACTIVE_PRIORITIES_FILE = profile.get("priorities_file")
+    ACTIVE_EXCLUDE_PREFIXES = tuple(profile.get("exclude_prefixes", []))
+    ACTIVE_FALLBACK_TASKS = [tuple(t) for t in profile.get("fallback_tasks", [])]
+    ACTIVE_FROZEN_SUBSYSTEMS = tuple(profile.get("frozen_subsystems", []))
     return profile
 
 
@@ -535,13 +596,19 @@ def state_save(st):
 # ----------------------------------------------------------------------
 
 def list_repo_files():
-    """List key app/ and spec/ files so the planner suggests real paths."""
+    """List key app/ and spec/ files so the planner suggests real paths.
+
+    Files under the profile's exclude_prefixes are hidden (e.g. frozen
+    app/core/ after Tier-1) so the planner can't propose touching them.
+    """
+    def visible(paths):
+        return [p for p in paths if not any(str(p).startswith(x) for x in ACTIVE_EXCLUDE_PREFIXES)]
     try:
         rc, out = run(["find", str(REPO / "app"), "-name", "*.rb", "-type", "f"], timeout=10)
         app_files = sorted(Path(p).relative_to(REPO) for p in out.splitlines() if p.strip()) if rc == 0 else []
         rc, out = run(["find", str(REPO / "spec"), "-name", "*_spec.rb", "-type", "f"], timeout=10)
         spec_files = sorted(Path(p).relative_to(REPO) for p in out.splitlines() if p.strip()) if rc == 0 else []
-        return app_files[:50], spec_files[:30]
+        return visible(app_files)[:80], visible(spec_files)[:30]
     except Exception:
         return [], []
 
@@ -705,6 +772,10 @@ def surface_summary(st):
 
 def mark_surface(st, name, kind):
     if not name:
+        return
+    if name in ACTIVE_FROZEN_SUBSYSTEMS:
+        rec = st.setdefault("surface", {}).setdefault(name, {"status": "clean", "clean_count": 2})
+        rec["status"] = "clean"
         return
     rec = st.setdefault("surface", {}).setdefault(
         name, {"status": "pending", "clean_count": 0, "issues_count": 0, "patch_attempts": 0})
@@ -960,6 +1031,11 @@ def fix_hunk_positions(diff_text):
 
 
 def extract_diff(raw):
+    # Executor escape hatch: FILE_START\nNO_FIX\nFILE_END is a polite
+    # refusal, not file content. Surface it as "no diff produced".
+    if extract_block(raw or "", "FILE_START", "FILE_END") and \
+            extract_block(raw, "FILE_START", "FILE_END").strip() == "NO_FIX":
+        return None, False
     if not raw:
         return None, False
     # Prefer FILE_START/FILE_END (complete file) over raw diffs.
@@ -1074,6 +1150,22 @@ def gate_apply(mode, diff, n, gate_cmd=None):
     if rc != 0:
         rollback_branch(n, paths)
         return False, f"git apply failed: {out[:200]}"
+    # Fast syntax gate: a Ruby file that no longer parses can never pass the
+    # suite — fail in seconds instead of after minutes of rspec boot. Ruby
+    # lives in the dev web container (repo bind-mounted at /rails).
+    for p in paths:
+        if p.endswith(".rb") and (REPO / p).is_file():
+            rc, out = run(["docker", "compose", "exec", "-T", "web",
+                           "ruby", "-c", f"/rails/{p}"], timeout=60)
+            if "Syntax OK" in out:
+                continue
+            lowered = (out or "").lower()
+            if "syntax error" in lowered or "unexpected" in lowered:
+                rollback_branch(n, paths)
+                lines = (out or "").strip().splitlines()
+                return False, f"syntax error in {p}: {lines[-1][:160] if lines else 'unknown'}"
+            # Container unreachable / docker down: skip the fast gate and let
+            # the full rspec suite decide.
     if mode == "demo":
         rc, out = run(["docker", "compose", "exec", "-T", "web",
                        "bin/rails", "runner", "bin/demo-data.rb"], timeout=600)
@@ -1188,19 +1280,40 @@ async def main(client, app_state, config):
         f"executor={EXECUTOR_MODEL}@{EXECUTOR_URL} "
         f"reviewer={REVIEWER_MODEL}@{REVIEWER_URL}")
 
-    try:
-        await _main_loop(client, app_state, st, iteration)
-    except asyncio.CancelledError:
-        # Caught here (not just in run_loop) so we can report the real
-        # iteration reached — run_loop has no access to this local variable,
-        # so its own handler previously always reported iteration=0.
-        log(f"loop cancelled at iteration {iteration}")
-        app_state.loop_state = {"status": "stopped", "iteration": iteration, "detail": "cancelled"}
-        raise
-    except Exception as e:
-        log(f"loop crashed at iteration {iteration}: {type(e).__name__}: {e}")
-        app_state.loop_state = {"status": "error", "iteration": iteration, "detail": str(e)[:200]}
-        raise
+    crash_streak = 0
+    main.last_crash_ts = 0.0
+    while True:
+        try:
+            await _main_loop(client, app_state, st, iteration)
+            return
+        except asyncio.CancelledError:
+            # Caught here (not just in run_loop) so we can report the real
+            # iteration reached — run_loop has no access to this local variable,
+            # so its own handler previously always reported iteration=0.
+            log(f"loop cancelled at iteration {iteration}")
+            app_state.loop_state = {"status": "stopped", "iteration": iteration, "detail": "cancelled"}
+            raise
+        except Exception as e:
+            # Crash containment: one bad iteration must never kill the night.
+            # Log the full traceback so root causes are diagnosable post-mortem,
+            # cool down, and restart the loop body. Circuit breaker: 5 crashes
+            # in a row without progress means something systemic — stop loudly.
+            import traceback
+            import time as _time
+            now = _time.time()
+            if now - main.last_crash_ts > 3600:
+                crash_streak = 0
+            main.last_crash_ts = now
+            crash_streak += 1
+            log(f"loop crashed at iteration {iteration} (streak {crash_streak}): "
+                f"{type(e).__name__}: {e}")
+            for ln in traceback.format_exc().strip().splitlines()[-14:]:
+                log(f"  | {ln}")
+            app_state.loop_state = {"status": "error", "iteration": iteration, "detail": str(e)[:200]}
+            if crash_streak >= 5:
+                log("CRITICAL: 5 consecutive crashes - stopping for manual review")
+                return
+            await asyncio.sleep(60)
 
 
 async def _main_loop(client, app_state, st, iteration):
@@ -1292,6 +1405,7 @@ async def _main_loop(client, app_state, st, iteration):
                     break
             plan_files = [f for f in ((plan or {}).get("files") or [])
                           if isinstance(f, str) and (REPO / f).is_file()] if plan else []
+            plan_frozen = False
             if plan and plan_files:
                 # A valid LLM plan (steered by PRIORITIES.md when present)
                 # wins over surface rotation — operator directives must not be
@@ -1299,6 +1413,12 @@ async def _main_loop(client, app_state, st, iteration):
                 mode = plan["mode"] if plan["mode"] in ("patch", "audit", "demo", "watch") else "patch"
                 files = plan_files[:6]
                 target_sub = subsystem_for(files)
+                # Operator-frozen subsystems are off-limits even for a valid
+                # LLM plan — noisy audits on done work burn iterations.
+                if target_sub in ACTIVE_FROZEN_SUBSYSTEMS:
+                    log(f"iter {iteration} plan targeted frozen subsystem "
+                        f"{target_sub} - rerouting to operator fallback")
+                    plan_frozen = True
                 if mode == "audit" and not target_sub:
                     # Directive files may sit outside the surface map (e.g.
                     # lib/). Keep them — borrow only a subsystem name for
@@ -1307,6 +1427,15 @@ async def _main_loop(client, app_state, st, iteration):
                                     if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), ACTIVE_SURFACE[0])
                     target_sub = s["name"]
                 task = plan.get("task") or f"{mode} task for iteration {iteration}"
+            elif plan_frozen or ACTIVE_FALLBACK_TASKS:
+                # Planner unavailable or produced no usable plan: operator
+                # fallback tasks keep the run productive without an LLM.
+                # Deterministic rotation keyed on the iteration counter.
+                task, files = list(ACTIVE_FALLBACK_TASKS[iteration % len(ACTIVE_FALLBACK_TASKS)])
+                mode = "patch" if files else "audit"
+                target_sub = subsystem_for(files) or (fs["name"] if fs else "operator-directives")
+                log(f"iter {iteration} operator fallback task engaged "
+                    f"(mode={mode}, {len(ACTIVE_FALLBACK_TASKS)} queued)")
             elif fs:
                 if plan is None:
                     log("planner unavailable - using deterministic fallback")
@@ -1322,7 +1451,8 @@ async def _main_loop(client, app_state, st, iteration):
                     target_sub = fs["name"]
                     task, files = (audit_task(fs) if fmode == "audit" else patch_task(fs, st))
             else:
-                mode, task, files = DEFAULT_TASKS["watch"][0], DEFAULT_TASKS["watch"][1], []
+                mode = "watch"
+                task, files = DEFAULT_TASKS["watch"]
         task = task or f"{mode} task for iteration {iteration}"
 
         # Calculate target file line count for size-aware prompt
@@ -1343,7 +1473,10 @@ async def _main_loop(client, app_state, st, iteration):
         patch_system = ("You are a code patching assistant. "
                        "Always output the COMPLETE modified file between FILE_START and FILE_END markers. "
                        "Include every line — do NOT truncate or abbreviate. Do NOT use DIFF_START/DIFF_END.\n"
-                       "Do NOT use reasoning or analysis. Put the code directly in your response. "
+                       "OUTPUT DISCIPLINE: your ENTIRE response must be the FILE block and nothing else. "
+                       "Zero prose, zero explanation, zero reasoning, zero markdown fences, "
+                       "no text before FILE_START or after FILE_END. If you cannot improve the file, "
+                       "output exactly: FILE_START NO_FIX FILE_END\n"
                        "CRITICAL: Do NOT translate or modify any strings. Do NOT reformat unchanged lines. "
                        "Do NOT add new validations, error messages, or method calls. Only change what was requested.") if mode in ("patch", "demo") else None
         raw, raw_reason, finish = await chat(
@@ -1352,7 +1485,7 @@ async def _main_loop(client, app_state, st, iteration):
                             target=(files[0] if mode in ("patch", "demo") and files else None),
                             target_lines=target_lines),
             url=EXECUTOR_URL,
-            max_tokens=min(65536, max(8000, target_lines * 200)) if mode in ("patch", "demo") else 4000, temperature=0.2, with_reasoning=True,
+            max_tokens=min(20000, max(6000, target_lines * 120)) if mode in ("patch", "demo") else 4000, temperature=0.2, with_reasoning=True,
             params={"extra_body": {"enable_thinking": False}},
             system=patch_system)
         if raw is None:
@@ -1371,7 +1504,7 @@ async def _main_loop(client, app_state, st, iteration):
                                 target=(files[0] if mode in ("patch", "demo") and files else None),
                                 target_lines=target_lines),
                 url=EXECUTOR_URL,
-                max_tokens=160000 if mode in ("patch", "demo") else 6000,
+                max_tokens=24000 if mode in ("patch", "demo") else 6000,
                 temperature=0.2, with_reasoning=True,
                 params={"extra_body": {"enable_thinking": False}},
                 system=patch_system)
@@ -1405,7 +1538,7 @@ async def _main_loop(client, app_state, st, iteration):
                 raw2, raw_reason2, finish2 = await chat(
                     client, EXECUTOR_MODEL,
                     retry_prompt,
-                    max_tokens=65536, temperature=0.2, with_reasoning=True,
+                    max_tokens=24000, temperature=0.2, with_reasoning=True,
                     params={"extra_body": {"enable_thinking": False}},
                     system="Output the complete modified file between FILE_START and FILE_END. "
                            "Do NOT translate strings, reformat code, or add new validations.",
@@ -1473,17 +1606,20 @@ async def _main_loop(client, app_state, st, iteration):
                 if not d:
                     detail = "executor produced no DIFF_START/DIFF_END block"
                 elif is_whole:
-                    cur = target.read_text(errors="replace")
-                    if d == cur:
-                        detail = "executor produced no change"
+                    if not target.is_file():
+                        detail = f"whole-file diff targets missing file: {path}"
                     else:
-                        diff = unified_diff_text(path, cur, d)
-                        # gate_apply runs git apply + rubocop (up to 900s) +
-                        # rspec (up to 1200s) via subprocess.run — inline on
-                        # the event loop this would freeze the entire server
-                        # (health checks, /loop/status, all forwarded chat
-                        # traffic) for the duration of the gate.
-                        ok, detail = await asyncio.to_thread(gate_apply, mode, diff, iteration)
+                        cur = target.read_text(errors="replace")
+                        if d == cur:
+                            detail = "executor produced no change"
+                        else:
+                            diff = unified_diff_text(path, cur, d)
+                            # gate_apply runs git apply + rubocop (up to 900s) +
+                            # rspec (up to 1200s) via subprocess.run — inline on
+                            # the event loop this would freeze the entire server
+                            # (health checks, /loop/status, all forwarded chat
+                            # traffic) for the duration of the gate.
+                            ok, detail = await asyncio.to_thread(gate_apply, mode, diff, iteration)
                 else:
                     ok, detail = await asyncio.to_thread(gate_apply, mode, d, iteration)
             if not ok:
