@@ -1,0 +1,6 @@
+[Unit]
+Description=Hermes loop watchdog (kill stuck/frozen loop so systemd revives it)
+
+[Service]
+Type=oneshot
+ExecStart=/home/pedrp/.local/bin/hermes-watchdog.sh

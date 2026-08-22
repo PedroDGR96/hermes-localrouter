@@ -1,0 +1,10 @@
+[Unit]
+Description=Run foodtruck autopush every 30 minutes
+Wants=foodtruck-autopush.service
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

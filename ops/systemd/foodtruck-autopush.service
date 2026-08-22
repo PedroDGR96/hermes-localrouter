@@ -1,0 +1,6 @@
+[Unit]
+Description=Foodtruck autopush (push gated loop commits to origin)
+
+[Service]
+Type=oneshot
+ExecStart=/home/pedrp/.local/bin/foodtruck-autopush.sh

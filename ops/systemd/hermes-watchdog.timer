@@ -1,0 +1,10 @@
+[Unit]
+Description=Run hermes watchdog every 5 minutes
+Wants=hermes-watchdog.service
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
