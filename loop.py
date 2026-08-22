@@ -183,6 +183,12 @@ PROFILES = {
             "boundary-fence": [
                 "docs/CORE_CONTRACT.md", "spec/core/boundary_spec.rb",
                 "config/application.rb"],
+            "security-fence": [
+                "spec/rls/force_flags_spec.rb",
+                "spec/rls/no_superuser_operations_spec.rb",
+                "spec/i18n/completeness_spec.rb",
+                "docker/postgres/init-app-role.sql",
+                "bin/db-demote-owner", "bin/ci"],
         },
         "gate_cmd": [
             ["docker", "compose", "--profile", "test", "run", "--rm",
@@ -192,8 +198,11 @@ PROFILES = {
         ],
         "priorities_file": Path(__file__).resolve().parent / "PRIORITIES.md",
         # Tier-1 (app/core) is frozen by contract; hide it from planner menus.
-        "exclude_prefixes": ["app/core/", "spec/core/"],
-        "frozen_subsystems": ["tenancy", "boundary-fence"],
+        # Security fences (spec/rls, spec/i18n, postgres bootstrap) and bin/
+        # are operator-owned: hidden from planning AND plan-rejected.
+        "exclude_prefixes": ["app/core/", "spec/core/", "spec/rls/",
+                             "spec/i18n/", "docker/postgres/", "bin/"],
+        "frozen_subsystems": ["tenancy", "boundary-fence", "security-fence"],
         # Deterministic work queue when the LLM planner fails. Spec stubs are
         # pre-committed so executors extend existing files (whole-file mode).
         "fallback_tasks": [

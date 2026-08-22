@@ -1,70 +1,62 @@
-# PRIORITIES — foodtruck-ops-v2 overnight polish run
+# OPERATOR PRIORITIES — foodtruck-ops-v2 (updated 2026-08-22 evening)
 
-B4 vertical migration is COMPLETE (steps 1–3 pushed). Tonight is hardening:
-characterization specs + security audits. Work IN ORDER, one directive per
-iteration. Every patch MUST end with the full docker-compose rspec gate green
-or be reverted. Never touch app/core/**, spec/core/**, config/**, db/**,
-Gemfile*, or any file under app/ (only spec/** additions are allowed for
-patch mode tonight).
+Context: security hardening program in progress (CIS PostgreSQL + OWASP).
+Branches sec/rls-force-audit and sec/no-superuser-runtime-owner are MERGED.
+Protected paths (never modify, never plan against): spec/rls/, spec/i18n/,
+spec/core/, docker/postgres/, bin/. The gate is bin/ci equivalent
+(rubocop + brakeman + rspec, 657 examples, 95% per-file coverage floor).
 
-Rules for patch directives:
-- ONLY create/extend files under spec/. Never modify app code while operator
-  is away.
-- Specs must characterize CURRENT behavior (they have to pass immediately).
-  Use existing factories (spec/factories); wrap queries in
-  Tenancy.with_business(business) { ... }.
-- One spec file or one describe-block per iteration. Small diffs only.
+## DIRECTIVE sec-a1 — SECURITY AUDIT: statement timeout exposure
 
-## DIRECTIVE night-1 — order money-math characterization
+Audit mode. Search app/ and lib/ for raw SQL or long-running loops that could
+run unbounded (find_each without batch limits on hot paths, raw execute(),
+while-loops over relations). Report file+line and why a statement_timeout of
+30s would or would not break them. Findings only.
 
-Create spec/services/order_characterization_spec.rb: total = sum(item
-quantity * unit_price) + item addons; assert a two-item order with one addon
-computes the expected total via OrderService or Order#total_cost (read the
-code first to learn the real API — do not guess method names).
+## DIRECTIVE sec-a2 — SECURITY AUDIT: PUBLIC schema privileges
 
-## DIRECTIVE night-2 — cash ledger invariant
+Audit mode. Report any migration or db-prepare code that creates objects in
+schemas other than public, grants to roles other than app/migrator/app_owner,
+or alters default privileges. Baseline: REVOKE CREATE ON SCHEMA public FROM
+PUBLIC should hold. Findings only.
 
-Create spec/services/cash_ledger_characterization_spec.rb: opening a register
-starts balance at its opening_float; each movement updates balance per its
-kind (in/out); closing sums match movements (read CashRegisterService /
-CashRegisterLedger first).
+## DIRECTIVE sec-a3 — TLS readiness inventory
 
-## DIRECTIVE night-3 — tenancy fence characterization
+Audit mode. List every place DATABASE_URL is assembled or consumed (compose
+files, bin/ci, bin/db-prepare, config/database.yml, GH workflow, docs). For
+each, state whether adding ?sslmode=require would flow through cleanly.
+Findings only.
 
-Create spec/models/business_scoped_characterization_spec.rb: BusinessScoped
-models get a default scope on business_id; Current.business_id! raises when
-unset. Pure model-level assertions, no HTTP.
+## DIRECTIVE sec-a4 — audit_logs tamper surface
 
-## DIRECTIVE night-4 — SECURITY AUDIT: policies coverage
+Audit mode. Find every write path to audit_logs (model callbacks, services)
+and confirm none performs #update/#destroy on audit rows. Also report whether
+the app role could UPDATE/DELETE audit rows at the SQL level if asked (check
+bin/db-prepare grant statements). Findings only.
 
-Audit mode. For every app/verticals/foodtruck/controllers/*_controller.rb,
-check the corresponding Pundit policy exists AND authorize! is called before
-the first mutation. List any controller action that loads a record by params
-[:id] without a visible authorize call. Findings only, no patches.
+## DIRECTIVE pol-c1 — policy spec completion (PATCH MODE, one per iteration)
 
-## DIRECTIVE night-5 — payment state machine characterization
+Patch mode. Write ONE missing policy spec per iteration in spec/policies/
+following the pattern of spec/policies/order_policy_spec.rb: owner role
+allowed, other business denied, non-owner role denied. Missing policies:
+category, customer, menu_record, product_addon_group, product_addon,
+product_variant, daily_report, business, user. Read the policy class first;
+wrap data setup in Tenancy.with_business(business). NEVER edit files under
+spec/rls/ or spec/i18n/.
 
-spec/verticals/foodtruck/models/payment_characterization_spec.rb: valid
-transitions (pending→completed, pending→failed), invalid ones raise/skip.
-Read app/verticals/foodtruck/models/payment.rb first.
+## DIRECTIVE lc-g1 — lifecycle transition inventory
 
-## DIRECTIVE night-6 — SECURITY AUDIT: strong params & exposure
+Audit mode. From OrderLifecycle plus order/payment/delivery/kitchen status
+models, enumerate every legal and illegal status transition as a table
+(from → to → allowed? → who). Output markdown table in findings. This seeds
+an exhaustive matrix spec later. Findings only.
 
-Audit mode. Sweep vertical controllers for permit() lists allowing fields
-that should never be client-settable (business_id, user_id, status on
-money objects). Report exact file+line. Findings only.
+## DIRECTIVE n1-hunt — query budget baseline
 
-## DIRECTIVE night-7 — order event trail characterization
-
-spec/verticals/foodtruck/models/order_event_characterization_spec.rb:
-creating an order writes an initial event; status changes append events in
-order. Verify against real callbacks first.
-
-## DIRECTIVE night-8 — SECURITY AUDIT: RLS escape hatches
-
-Audit mode. Search vertical models for .unscoped, find_by(id:) without
-business scope in class methods, and raw SQL. Report every hit with context.
+Audit mode. For kitchen board render and menu index render, list every query
+issued (from logs or code reading) and flag N+1 patterns (per-item product/
+variant/addon loads inside view loops). Report candidate includes() fixes.
 Findings only.
 
 When ALL directives are done, return this result verbatim in your plan JSON:
-{"mode":"audit","task":"all night directives complete","files":[]}
+{"mode":"audit","task":"all operator directives complete","files":[]}
