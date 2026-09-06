@@ -93,43 +93,64 @@ PROFILES = {
     "/home/pedrp/Área de trabalho/Traycer Workspace/garage-ops": {
         "subsystems": {
             "order-lifecycle": [
-                "app/services/order_lifecycle.rb", "app/services/order_service.rb",
-                "app/models/order.rb", "app/models/order_event.rb"],
+                "app/verticals/oficina/services/order_lifecycle.rb",
+                "app/verticals/oficina/services/order_service.rb",
+                "app/verticals/oficina/models/order.rb",
+                "app/verticals/oficina/models/order_event.rb"],
             "cart-checkout": [
-                "app/services/order_cart.rb", "app/models/order_item.rb",
-                "app/models/order_item_addon.rb"],
-            "menu-catalog": [
-                "app/services/menu_query.rb", "app/models/category.rb",
-                "app/models/product.rb", "app/models/product_variant.rb",
-                "app/models/product_addon.rb", "app/models/product_addon_group.rb"],
+                "app/verticals/oficina/services/order_cart.rb",
+                "app/verticals/oficina/models/order_item.rb",
+                "app/verticals/oficina/models/order_item_addon.rb"],
+            "catalog-menu": [
+                "app/verticals/oficina/services/catalog_query.rb",
+                "app/verticals/oficina/models/category.rb",
+                "app/verticals/oficina/models/product.rb",
+                "app/verticals/oficina/models/product_variant.rb",
+                "app/verticals/oficina/models/product_addon.rb",
+                "app/verticals/oficina/models/product_addon_group.rb"],
             "cash-register": [
-                "app/services/cash_register_service.rb", "app/services/cash_register_ledger.rb",
-                "app/services/business_day.rb", "app/models/cash_register.rb",
-                "app/models/cash_movement.rb"],
+                "app/verticals/oficina/services/cash_register_service.rb",
+                "app/verticals/oficina/services/cash_register_ledger.rb",
+                "app/services/business_day.rb", "app/verticals/oficina/models/cash_register.rb",
+                "app/verticals/oficina/models/cash_movement.rb"],
             "payments": [
-                "app/models/payment.rb", "app/integrations/payment_gateway.rb",
-                "app/integrations/mock_payment_gateway.rb"],
+                "app/verticals/oficina/models/payment.rb", "app/integrations/payment_gateway.rb",
+                "app/integrations/mock_payment_gateway.rb", "app/verticals/oficina/controllers/order_payment_controller.rb"],
+            "service-visits": [
+                "app/verticals/oficina/models/service_visit.rb",
+                "app/verticals/oficina/controllers/workshop_controller.rb",
+                "app/verticals/oficina/policies/workshop_policy.rb"],
+            "checklists": [
+                "app/models/checklist.rb", "app/models/checklist_item.rb",
+                "app/controllers/checklists_controller.rb", "app/verticals/oficina/policies/checklist_policy.rb"],
             "daily-reports": [
                 "app/services/daily_report.rb"],
             "integrations": [
-                "app/models/integration_setting.rb", "app/integrations/fiscal_provider.rb",
-                "app/integrations/maps_provider.rb", "app/integrations/marketplace_provider.rb",
-                "app/integrations/messaging_provider.rb"],
+                "app/verticals/oficina/models/integration_setting.rb",
+                "app/verticals/oficina/controllers/integrations_controller.rb",
+                "app/integrations/fiscal_provider.rb", "app/integrations/maps_provider.rb",
+                "app/integrations/marketplace_provider.rb", "app/integrations/messaging_provider.rb"],
             "tenancy-rls": [
-                "lib/tenancy.rb", "app/models/concerns/business_scoped.rb",
-                "app/models/concerns/tenant_child.rb", "app/models/business.rb"],
+                "app/core/lib/tenancy.rb", "app/core/models/concerns/business_scoped.rb",
+                "app/core/models/concerns/tenant_child.rb", "app/core/models/business.rb"],
             "auth-users": [
-                "app/models/user.rb", "app/models/token.rb", "app/models/current.rb",
+                "app/models/user.rb", "app/models/token.rb", "app/core/models/current.rb",
                 "app/controllers/authenticated_controller.rb"],
             "customers-delivery": [
-                "app/models/customer.rb", "app/services/customer_history.rb",
-                "app/models/delivery.rb", "app/models/delivery_address.rb"],
+                "app/verticals/oficina/models/customer.rb", "app/verticals/oficina/services/customer_history.rb",
+                "app/verticals/oficina/models/delivery_address.rb"],
             "audit-log": [
                 "app/models/audit_log.rb"],
             "web-surface": [
-                "app/controllers/orders_controller.rb", "app/controllers/cash_registers_controller.rb",
-                "app/controllers/menu_controller.rb", "app/controllers/kitchen_controller.rb",
-                "app/controllers/pos_controller.rb", "app/controllers/daily_reports_controller.rb"],
+                "app/verticals/oficina/controllers/orders_controller.rb", "app/verticals/oficina/controllers/cash_registers_controller.rb",
+                "app/verticals/oficina/controllers/catalog_controller.rb", "app/verticals/oficina/controllers/pos_controller.rb",
+                "app/verticals/oficina/controllers/workshop_controller.rb", "app/controllers/daily_reports_controller.rb"],
+            "api-surface": [
+                "app/verticals/oficina/controllers/api/v1/orders_controller.rb",
+                "app/verticals/oficina/controllers/api/v1/cash_registers_controller.rb",
+                "app/verticals/oficina/controllers/api/v1/categories_controller.rb",
+                "app/verticals/oficina/controllers/api/v1/customers_controller.rb",
+                "app/verticals/oficina/controllers/api/v1/products_controller.rb"],
         },
         "gate_cmd": [
             ["docker", "compose", "--profile", "test", "run", "--rm",
@@ -189,10 +210,138 @@ PROFILES = {
                 "spec/i18n/completeness_spec.rb",
                 "docker/postgres/init-app-role.sql",
                 "bin/db-demote-owner", "bin/ci"],
+            "lgpd-compliance": [
+                "app/models/consent_record.rb",
+                "app/models/data_subject_request.rb",
+                "app/models/privacy_incident.rb"],
+            "deliveries": [
+                "app/verticals/foodtruck/models/delivery.rb",
+                "app/verticals/foodtruck/models/delivery_address.rb"],
+            "catalog-menu": [
+                "app/verticals/foodtruck/models/category.rb",
+                "app/verticals/foodtruck/models/product.rb",
+                "app/verticals/foodtruck/models/product_variant.rb",
+                "app/verticals/foodtruck/models/product_addon.rb",
+                "app/verticals/foodtruck/models/product_addon_group.rb",
+                "app/verticals/foodtruck/services/menu_query.rb",
+                "app/verticals/foodtruck/controllers/menu_controller.rb"],
+            "customer-history": [
+                "app/verticals/foodtruck/models/customer.rb",
+                "app/verticals/foodtruck/services/customer_history.rb",
+                "app/verticals/foodtruck/controllers/customers_controller.rb"],
+            "integrations": [
+                "app/verticals/foodtruck/models/integration_setting.rb",
+                "app/integrations/fiscal_provider.rb",
+                "app/integrations/maps_provider.rb",
+                "app/integrations/marketplace_provider.rb",
+                "app/integrations/messaging_provider.rb",
+                "app/integrations/mock_fiscal_provider.rb",
+                "app/integrations/mock_maps_provider.rb",
+                "app/integrations/mock_marketplace_provider.rb",
+                "app/integrations/mock_messaging_provider.rb",
+                "app/verticals/foodtruck/controllers/integrations_controller.rb"],
+            "api-orders": [
+                "app/verticals/foodtruck/controllers/api/v1/orders_controller.rb"],
+            "api-cash-registers": [
+                "app/verticals/foodtruck/controllers/api/v1/cash_registers_controller.rb"],
+            "api-categories": [
+                "app/verticals/foodtruck/controllers/api/v1/categories_controller.rb"],
+            "api-customers": [
+                "app/verticals/foodtruck/controllers/api/v1/customers_controller.rb"],
+            "api-products": [
+                "app/verticals/foodtruck/controllers/api/v1/products_controller.rb"],
+            "authorization-policies": [
+                "app/policies/application_policy.rb",
+                "app/policies/business_policy.rb",
+                "app/policies/compliance_policy.rb",
+                "app/policies/daily_report_policy.rb",
+                "app/policies/data_subject_request_policy.rb",
+                "app/policies/home_policy.rb",
+                "app/policies/user_policy.rb"],
+            "pos-kitchen": [
+                "app/verticals/foodtruck/controllers/pos_controller.rb",
+                "app/verticals/foodtruck/controllers/kitchen_controller.rb",
+                "app/verticals/foodtruck/controllers/order_payment_controller.rb",
+                "app/verticals/foodtruck/models/cash_register.rb"],
+            "catalog-admin": [
+                "app/verticals/foodtruck/controllers/categories_controller.rb",
+                "app/verticals/foodtruck/controllers/products_controller.rb",
+                "app/verticals/foodtruck/controllers/product_variants_controller.rb",
+                "app/verticals/foodtruck/controllers/product_addons_controller.rb",
+                "app/verticals/foodtruck/controllers/product_addon_groups_controller.rb"],
+            "cash-movements": [
+                "app/verticals/foodtruck/controllers/cash_movements_controller.rb",
+                "app/verticals/foodtruck/models/cash_movement.rb"],
+            "realtime-channels": [
+                "app/verticals/foodtruck/channels/kitchen_channel.rb",
+                "app/verticals/foodtruck/channels/order_channel.rb"],
+            "tenant-middleware": [
+                "app/middleware/tenant_middleware.rb",
+                "app/channels/application_cable/connection.rb"],
+            "compliance-dashboard": [
+                "app/controllers/compliance_dashboard_controller.rb",
+                "app/controllers/daily_reports_controller.rb"],
+            "privacy-subject-access": [
+                "app/controllers/privacy_controller.rb",
+                "app/controllers/data_subject_requests_controller.rb"],
+            "account-sessions": [
+                "app/controllers/users_controller.rb",
+                "app/controllers/users/sessions_controller.rb",
+                "app/controllers/settings_controller.rb"],
+            "background-jobs": [
+                "app/core/jobs/business_job.rb",
+                "app/core/lib/tenancy/sidekiq_client_middleware.rb",
+                "app/core/lib/tenancy/sidekiq_server_middleware.rb"],
+            "os-adapters": [
+                "app/integrations/osm_maps_provider.rb",
+                "app/integrations/mock_maps_provider.rb",
+                "app/integrations/mock_fiscal_provider.rb",
+                "app/integrations/mock_marketplace_provider.rb",
+                "app/integrations/mock_messaging_provider.rb"],
+            "order-cart": [
+                "app/verticals/foodtruck/services/order_cart.rb",
+                "app/verticals/foodtruck/models/order_item.rb",
+                "app/verticals/foodtruck/models/order_item_addon.rb"],
+            "web-base": [
+                "app/controllers/application_controller.rb",
+                "app/controllers/home_controller.rb",
+                "app/channels/application_cable/channel.rb"],
+            "app-helpers": [
+                "app/helpers/application_helper.rb",
+                "app/verticals/foodtruck/helpers/integrations_helper.rb",
+                "app/verticals/foodtruck/helpers/kitchen_helper.rb"],
+            "orders-rest": [
+                "app/verticals/foodtruck/controllers/orders_controller.rb"],
+            "vertical-policies": [
+                "app/verticals/foodtruck/policies/cash_register_policy.rb",
+                "app/verticals/foodtruck/policies/category_policy.rb",
+                "app/verticals/foodtruck/policies/customer_policy.rb",
+                "app/verticals/foodtruck/policies/kitchen_policy.rb",
+                "app/verticals/foodtruck/policies/menu_policy.rb",
+                "app/verticals/foodtruck/policies/menu_record_policy.rb",
+                "app/verticals/foodtruck/policies/order_policy.rb",
+                "app/verticals/foodtruck/policies/payment_policy.rb",
+                "app/verticals/foodtruck/policies/product_addon_group_policy.rb",
+                "app/verticals/foodtruck/policies/product_addon_policy.rb",
+                "app/verticals/foodtruck/policies/product_policy.rb",
+                "app/verticals/foodtruck/policies/product_variant_policy.rb"],
+            "menu-invalidation": [
+                "app/verticals/foodtruck/models/concerns/menu_invalidatable.rb"],
+            "api-auth-base": [
+                "app/controllers/api/v1/authentication.rb",
+                "app/controllers/api/v1/base_controller.rb",
+                "app/controllers/authenticated_controller.rb"],
+            "mailers": [
+                "app/mailers/application_mailer.rb"],
+            "core-runtime": [
+                "app/core/models/business.rb",
+                "app/core/models/current.rb",
+                "app/core/jobs/application_job.rb",
+                "app/models/application_record.rb"],
         },
         "gate_cmd": [
-            ["docker", "compose", "--profile", "test", "run", "--rm",
-             "-e", "DATABASE_URL=postgresql://app:app@db:5432/foodtruck_ops_test",
+             ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", "DATABASE_URL=postgresql://app:app@db:5432/foodtruck_ops_test?sslmode=require",
              "-e", "RAILS_ENV=test",
              "test", "bundle", "exec", "rspec"],
         ],
@@ -214,37 +363,113 @@ PROFILES = {
              ["spec/services/order_characterization_spec.rb",
               "app/verticals/foodtruck/services/order_service.rb", "app/verticals/foodtruck/models/order.rb",
               "app/verticals/foodtruck/models/order_item.rb", "app/verticals/foodtruck/models/product_addon.rb"]],
-            ["Extend spec/services/cash_ledger_characterization_spec.rb with passing tests of "
-             "register opening balance and movement effects. "
-             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business, "
-             "use ONLY real classes/methods from the attached sources.",
-             ["spec/services/cash_ledger_characterization_spec.rb",
-              "app/verticals/foodtruck/services/cash_register_service.rb", "app/verticals/foodtruck/services/cash_register_ledger.rb",
-              "app/verticals/foodtruck/models/cash_register.rb", "app/verticals/foodtruck/models/cash_movement.rb"]],
             ["AUDIT ONLY, no patches: check every app/verticals/foodtruck/controllers/*_controller.rb "
              "action that loads a record by params[:id] and report any missing authorize! call.",
              []],
-            ["Extend spec/verticals/foodtruck/models/payment_characterization_spec.rb with passing "
-             "tests of payment status transitions. "
-             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business.",
-             ["spec/verticals/foodtruck/models/payment_characterization_spec.rb",
-              "app/verticals/foodtruck/models/payment.rb"]],
             ["AUDIT ONLY, no patches: sweep vertical controllers for strong-param permit lists "
              "exposing business_id, user_id or money-object status fields; report file+line.",
              []],
-            ["Extend spec/verticals/foodtruck/models/order_event_characterization_spec.rb with "
-             "passing tests of the event trail written on order creation/status change. "
-             "MUST start with require \"rails_helper\", wrap in Tenancy.with_business.",
-             ["spec/verticals/foodtruck/models/order_event_characterization_spec.rb",
-              "app/verticals/foodtruck/models/order_event.rb", "app/verticals/foodtruck/models/order.rb"]],
-            ["AUDIT ONLY, no patches: search vertical models for .unscoped, unscoped find_by(id:) "
-             "in class methods, and raw SQL; report each hit with context.",
-             []],
-            ["Extend spec/models/business_scoped_characterization_spec.rb with passing tests that "
-             "BusinessScoped adds a business_id default scope and Current.business_id! raises unset. "
-             "MUST start with require \"rails_helper\".",
-             ["spec/models/business_scoped_characterization_spec.rb",
-              "app/core/models/concerns/business_scoped.rb", "app/core/models/current.rb"]],
+             ["AUDIT ONLY, no patches: search vertical models for .unscoped, unscoped find_by(id:) "
+              "in class methods, and raw SQL; report each hit with context.",
+              []],
+        ],
+    },
+    "/home/pedrp/Desktop/medical-ops": {
+        "subsystems": {
+            "patients": [
+                "app/models/patient.rb",
+                "app/controllers/patients_controller.rb",
+                "app/policies/patient_policy.rb"],
+            "appointments-scheduling": [
+                "app/models/appointment.rb",
+                "app/controllers/appointments_controller.rb",
+                "app/policies/appointment_policy.rb"],
+            "encounters-clinical": [
+                "app/models/encounter.rb",
+                "app/controllers/encounters_controller.rb",
+                "app/policies/encounter_policy.rb"],
+            "vitals-assessments": [
+                "app/models/vital_sign.rb", "app/services/business_day.rb"],
+            "lgpd-compliance": [
+                "app/models/consent_record.rb",
+                "app/models/data_subject_request.rb",
+                "app/models/privacy_incident.rb"],
+            "compliance-portal": [
+                "app/controllers/compliance_dashboard_controller.rb",
+                "app/controllers/privacy_controller.rb",
+                "app/controllers/data_subject_requests_controller.rb",
+                "app/policies/compliance_policy.rb",
+                "app/policies/data_subject_request_policy.rb"],
+            "tenancy-rls": [
+                "app/core/lib/tenancy.rb",
+                "app/core/models/concerns/business_scoped.rb",
+                "app/core/models/concerns/tenant_child.rb",
+                "app/core/models/business.rb",
+                "app/core/models/current.rb"],
+            "auth-users": [
+                "app/models/user.rb", "app/models/token.rb",
+                "app/controllers/authenticated_controller.rb",
+                "app/controllers/application_controller.rb"],
+            "authorization-policies": [
+                "app/policies/application_policy.rb",
+                "app/policies/business_policy.rb",
+                "app/policies/home_policy.rb",
+                "app/policies/user_policy.rb"],
+            "web-surface": [
+                "app/controllers/home_controller.rb",
+                "app/controllers/users_controller.rb",
+                "app/controllers/users/sessions_controller.rb",
+                "app/controllers/settings_controller.rb",
+                "app/controllers/password_changes_controller.rb"],
+            "audit-log": [
+                "app/models/audit_log.rb"],
+            "background-jobs": [
+                "app/core/jobs/application_job.rb",
+                "app/core/jobs/business_job.rb",
+                "app/core/lib/tenancy/sidekiq_client_middleware.rb",
+                "app/core/lib/tenancy/sidekiq_server_middleware.rb"],
+        },
+        "gate_cmd": [
+            ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
+             "bundle", "exec", "rubocop"],
+            ["docker", "compose", "--profile", "test", "run", "--rm",
+             "-e", "DATABASE_URL=postgresql://app:app@db:5432/medical_ops_test?sslmode=require",
+             "-e", "RAILS_ENV=test", "-e", "LANG=en_US.UTF-8", "test",
+             "bundle", "exec", "rspec"],
+        ],
+        "priorities_file": Path(__file__).resolve().parent / "PRIORITIES-MEDICAL.md",
+        # Tier-1 (app/core) is frozen by contract; hide it from planner menus.
+        # Security fences (spec/rls, spec/i18n, postgres bootstrap) and bin/
+        # are operator-owned: hidden from planning AND plan-rejected.
+        "exclude_prefixes": ["app/core/", "spec/core/", "spec/rls/",
+                             "spec/i18n/", "docker/postgres/", "bin/"],
+        "frozen_subsystems": ["tenancy", "boundary-fence", "security-fence"],
+        "fallback_tasks": [
+            ["AUDIT ONLY, no patches: audit these controllers — check every action that loads "
+             "a record by params[:id] and report any missing authorize! call (file+action). "
+             "List only real matches from the files provided.",
+             ["app/controllers/patients_controller.rb",
+              "app/controllers/appointments_controller.rb",
+              "app/controllers/encounters_controller.rb",
+              "app/controllers/privacy_controller.rb",
+              "app/controllers/data_subject_requests_controller.rb"]],
+            ["AUDIT ONLY, no patches: sweep these controllers for strong-param permit lists "
+             "exposing business_id, user_id or consent/granted status fields; report file+line. "
+             "List only real matches from the files provided.",
+             ["app/controllers/patients_controller.rb",
+              "app/controllers/appointments_controller.rb",
+              "app/controllers/encounters_controller.rb",
+              "app/controllers/privacy_controller.rb",
+              "app/controllers/data_subject_requests_controller.rb"]],
+            ["AUDIT ONLY, no patches: search these model files for .unscoped, unscoped "
+             "find_by(id:) in class methods, and raw SQL; report each hit with context. "
+             "List only real matches from the files provided.",
+             ["app/models/patient.rb",
+              "app/models/appointment.rb",
+              "app/models/encounter.rb",
+              "app/models/consent_record.rb",
+              "app/models/data_subject_request.rb"]],
         ],
     },
 }
@@ -392,7 +617,7 @@ async def machine_models(client, base_url):
 # When a machine has several models loaded, roles pick by hint order:
 # executor wants the biggest brain available, light roles the fastest.
 ROLE_MODEL_HINTS = {
-    "EXECUTOR": ("14b", "9b", "12b", "2b"),
+    "EXECUTOR": ("24b", "14b", "9b", "12b", "2b"),
     "PLANNER": ("2b", "9b", "12b", "14b"),
     "REVIEWER": ("2b", "9b", "12b", "14b"),
 }
@@ -473,7 +698,12 @@ def role_candidates(role):
     seen = set()
     explicit = os.environ.get(f"{role}_MODEL")
     if explicit:
-        return [(explicit, ROUTER_URL)]
+        # Honor the pinned model as the FIRST candidate (routes via the router,
+        # which RAID/serves it), but do NOT short-circuit: still build the
+        # per-machine fallback chain below so a pinned model that returns an
+        # unparseable/empty plan can escalate to the next online machine.
+        out.append((explicit, ROUTER_URL))
+        seen.add(ROUTER_URL)
     for key in role_prefs(role):
         base = BACKEND_URLS.get(key)
         if not base or base in seen:
@@ -529,7 +759,8 @@ def run(cmd, timeout=900):
 # ----------------------------------------------------------------------
 
 async def chat(client, model, prompt, max_tokens=1200, temperature=0.3, tries=4,
-               params=None, with_reasoning=False, system=None, url=None):
+               params=None, with_reasoning=False, system=None, url=None,
+               prefer_content=False, timeout=7200):
     msgs = []
     if system:
         msgs.append({"role": "system", "content": system})
@@ -542,14 +773,21 @@ async def chat(client, model, prompt, max_tokens=1200, temperature=0.3, tries=4,
     headers = {"Authorization": f"Bearer {LOOP_API_KEY}"} if LOOP_API_KEY else {}
     for i in range(tries):
         try:
-            r = await client.post(url or ROUTER_URL, json=body, headers=headers, timeout=7200)
+            r = await client.post(url or ROUTER_URL, json=body, headers=headers, timeout=timeout)
             r.raise_for_status()
             resp = r.json()
             msg = resp["choices"][0]["message"]
             content = msg.get("content") or ""
             finish = resp["choices"][0].get("finish_reason") or ""
             reasoning = msg.get("reasoning_content") or ""
-            if not content and reasoning:
+            # Executor patches carry their payload in `content` (FILE_START/FILE_END).
+            # Substituting a reasoning blob here lets a long thinking dump be parsed
+            # as the patch and drives "no DIFF_START/DIFF_END block" failures. For the
+            # executor we keep content honest and let the callers salvage reasoning
+            # explicitly; non-executor flow keeps the legacy fallback.
+            if prefer_content:
+                content = content or ""
+            elif not content and reasoning:
                 content = reasoning
             if with_reasoning:
                 return content, reasoning, finish
@@ -593,11 +831,80 @@ def state_load():
     d.setdefault("consecutive_failures", 0)
     d.setdefault("forced_audit", False)
     d.setdefault("history", [])
+    d.setdefault("fallback_done", {})
+    d.setdefault("fallback_fail", {})
+    # Recovery block: tracks stall streaks + the last logical advance so the
+    # loop can (a) stop burning iterations on a stuck task/gate and (b) tell
+    # the planner why it moved on and where it is going next.
+    r = d.setdefault("recovery", {})
+    r.setdefault("executor_stall", 0)     # consecutive empty/truncated/no-diff patch outputs
+    r.setdefault("gate_stall", 0)         # consecutive patch rejections with a stable rspec failure
+    r.setdefault("stalled", {})           # key -> reason, never re-picked
+    r.setdefault("drained_directives", [])  # directives already drained (plan-discard), never re-advanced
+    r.setdefault("advanced_to", "")       # last directive/priority advanced to
+    r.setdefault("last_reason", "")       # human-readable why we last moved on
+    _release_environmental_stalls(d)
     return d
 
 
+def _release_environmental_stalls(d):
+    """Self-healing for permanently-parked subsystems.
+
+    A subsystem is parked (stalled) when the executor repeatedly fails to patch it.
+    Some of those failures are ENVIRONMENTAL and transient once the underlying
+    cause is fixed — the classic case is "main working tree not clean: ?? loop-
+    findings.md", which can only be resolved by the OPERATOR gitignoring that file
+    (loop.py itself cannot touch .gitignore for forbidden-path reasons). Once the
+    tree is clean again, that stall reason is stale and the subsystem should become
+    retryable, not stay parked forever (which wedges surface_next into returning
+    nothing and leaves the loop cycling the first fallback task). We release only
+    stalls whose recorded reason is one of these environmental causes; a genuine
+    code bug (e.g. "no DIFF_START/DIFF_END block") is kept parked.
+    """
+    ENV_MARKERS = (
+        "main working tree not clean",
+        "forbidden path: loop-findings.md",
+        "forbidden path: .gitignore",
+    )
+    stalled = d.get("recovery", {}).get("stalled", {})
+    released = [k for k, r in list(stalled.items()) if any(m in str(r) for m in ENV_MARKERS)]
+    for k in released:
+        del stalled[k]
+    if released:
+        log(f"recovery: released {len(released)} stale environmental stall(s): "
+            f"{', '.join(released[:6])}{' ...' if len(released) > 6 else ''}")
+
+
+STALL_EXEC_LIMIT = int(os.environ.get("LOOP_STALL_EXEC_LIMIT", "3"))
+STALL_GATE_LIMIT = int(os.environ.get("LOOP_STALL_GATE_LIMIT", "3"))
+# After this many iterations, a parked PATCH task is retried (stall forgotten).
+# Lets a changed/improved executor get another chance at a subsystem that the
+# previous model stalled on, instead of a permanent deadlock. 0 disables retry.
+PATCH_STALL_RETRY_EVERY = int(os.environ.get("LOOP_PATCH_STALL_RETRY_EVERY", "12"))
+
+
+def _json_safe(obj):
+    """Last-resort coercion for state_save: never let a stray non-JSON value
+    (bytes, set, frozenset, Path, non-JSON dict keys, ...) crash the loop at
+    iteration N milestone. Everything unknown degrades to its repr so recovery
+    data is never lost. Recurses so nested structures are fully covered."""
+    if isinstance(obj, dict):
+        return {(_json_safe(k) if not isinstance(k, (str, int, float, bool)) and k is not None else k):
+                _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(x) for x in obj]
+    if isinstance(obj, (set, frozenset)):
+        return [_json_safe(x) for x in sorted(obj, key=lambda x: repr(x))]
+    if isinstance(obj, (bytes, bytearray)):
+        return obj.decode("utf-8", "replace")
+    return obj
+
+
 def state_save(st):
-    STATE_F.write_text(json.dumps(st, indent=2))
+    try:
+        STATE_F.write_text(json.dumps(_json_safe(st), indent=2))
+    except Exception as e:
+        log(f"recovery: state_save failed ({type(e).__name__}: {e}) - continuing without persisting")
 
 
 # ----------------------------------------------------------------------
@@ -637,6 +944,43 @@ def priority_directives():
         return ""
 
 
+def directives_active(st):
+    """Slice PRIORITIES.md down to the currently-active directive, honoring
+    recovery advancement. After a stall advances to g-sell-2, the planner must
+    see ONLY g-sell-2 onward — not the retired g-sell-1 it keeps re-targeting
+    (the source of the re-audit / watch whipsaw)."""
+    raw = priority_directives()
+    if not raw:
+        return ""
+    sections = re.split(r"(?m)(^##\s+DIRECTIVE\s+[^\n]*\n)", raw)
+    blocks = []
+    for i in range(1, len(sections) - 1, 2):
+        hdr = sections[i]
+        body = sections[i + 1]
+        blocks.append((hdr + body).rstrip())
+    adv = st.get("recovery", {}).get("advanced_to", "")
+    if adv == "ALL_DIRECTIVES_EXHAUSTED":
+        # Every directive has been parked or completed: drop back to
+        # autonomous planning rather than re-working parked priorities.
+        return ""
+    if adv:
+        prefix = adv.split("—")[0].strip()
+        try:
+            idx = next(i for i, b in enumerate(blocks)
+                       if b.splitlines()[0].startswith("## DIRECTIVE " + prefix))
+        except (StopIteration, IndexError):
+            idx = 0
+        if idx >= len(blocks):
+            idx = 0
+        kept = blocks[idx]
+        if idx > 0:
+            done_names = ", ".join(b.splitlines()[0].replace("## DIRECTIVE ", "").strip() for b in blocks[:idx])
+            kept = (f"(NOTE: earlier directives now satisfied or parked by the loop: "
+                    f"{done_names[:160]}. Do NOT revisit them.)\n\n{kept}")
+        return kept
+    return raw
+
+
 def planner_prompt(st, head, dirty):
     hist = st.get("history", [])[-5:]
     hist_txt = "\n".join(f"- {h['iteration']}: {h['mode']} -> {h['outcome'][:80]}" for h in hist) or "- (none)"
@@ -644,7 +988,7 @@ def planner_prompt(st, head, dirty):
     app_files, spec_files = list_repo_files()
     file_list = "\n".join(f"  {f}" for f in app_files)
     spec_list = "\n".join(f"  {f}" for f in spec_files)
-    directives = priority_directives()
+    directives = directives_active(st)
     directives_txt = ""
     if directives:
         directives_txt = f"""
@@ -656,11 +1000,25 @@ When all directives are done, say so by returning to the default preferences.
 {directives}
 --- DIRECTIVES END ---
 """
+    stall = st.get("recovery", {}).get("stalled", {})
+    if stall or st.get("recovery", {}).get("last_reason"):
+        rec_lines = []
+        for k, r in list(stall.items())[-4:]:
+            rec_lines.append(f"- STALLED/ABANDONED: {k} — {r[:120]}")
+        if st.get("recovery", {}).get("preflight") and not st["recovery"]["preflight"].get("ok", True):
+            rec_lines.append(f"- GATE IS RED ON MAIN (env issue, do NOT patch): {st['recovery']['preflight'].get('reason', '')[:150]}")
+        if st.get("recovery", {}).get("advanced_to"):
+            rec_lines.append(f"- ADVANCED TO next directive: {st['recovery']['advanced_to']}")
+        recovery_txt = "\n".join(rec_lines)
+    else:
+        recovery_txt = "- (clean — no recovery events)"
     return f"""You are the planner in an autonomous loop on a Rails 8 POS app (foodtruck-ops), repo at {REPO}.
 Current state: HEAD={head}, dirty_files={dirty}, iteration={st['iteration']}.
 Recent iterations:
 {hist_txt}
 {forced}
+RECOVERY CONTEXT (the loop is self-diagnosing; a green run has no entry here):
+{recovery_txt}
 Required subsystems still needing coverage (prefer auditing pending/audited ones, patching issues):
 {surface_summary(st)}
 EXISTING APP FILES (only suggest these or new files in same directories):
@@ -680,22 +1038,104 @@ Respond with ONLY a JSON object, no markdown, no commentary:
 {{"mode": "audit|patch|demo|watch", "task": "one concise sentence describing what the executor should produce", "files": ["relative/path1", ...]}}"""
 
 
+def _split_files(files):
+    """Convert planner 'files' to a list of path strings.
+
+    - If a string, split on commas+whitespace into separate paths.
+    - If a list, split any element containing commas into separate paths.
+    - Returns a list (possibly empty).
+    """
+    if isinstance(files, str):
+        # Strip and discard empty tokens from comma/whitespace splitting
+        parts = [p.strip() for p in files.replace("]", "").replace("}", "").split(",")]
+        return [p for p in parts if p]
+    if isinstance(files, list):
+        out = []
+        for f in files:
+            if isinstance(f, str) and "," in f:
+                parts = [p.strip() for p in f.split(",")]
+                out.extend([p for p in parts if p])
+            else:
+                out.append(str(f) if f else "")
+        return [p for p in out if p]
+    return []
+
+
+def _repair_json(s):
+    """Try to repair an unterminated array/brace before the final brace.
+
+    If json.loads fails, attempt to close an unterminated ']' or '}'
+    just before the last '}' (which marks the outer object closure),
+    then re-parse.
+    """
+    try:
+        json.loads(s)
+        return s
+    except Exception:
+        pass
+    # Try closing unterminated array/brace before the final '}'
+    # s should contain something like {"mode":"patch","files":["a.rb" (no closing ])
+    # We try inserting ] or } before the final }
+    for suffix in ["]", "}"]:
+        candidate = s[:-1] + suffix + "}" if s.endswith("}") else s[:-1] + "}" + suffix
+        # Actually, let's be simpler: the outer { ... } is already stripped,
+        # so we try closing the inner structure before the final }
+        # The raw[s:e+1] includes the outer braces. Let's try fixing before the last }.
+        try:
+            json.loads(candidate)
+            return candidate
+        except Exception:
+            continue
+    return None
+
+
 def parse_planner(raw):
     if not raw:
         return None
+    # Strip markdown fences (```json ... ```) and any leading prose before “{”.
+    # Extract the content between the first { and the last }, trimming fences.
     s = raw.find("{")
     e = raw.rfind("}")
     if s < 0 or e < 0:
         return None
+    inner = raw[s:e + 1]
+
+    # Remove triple-backtick fences and leading prose
+    # Remove ```json, ```python, ``` etc. at start/end
+    inner = re.sub(r"^```(?:json|py|python)?\s*", "", inner, flags=re.IGNORECASE)
+    inner = re.sub(r"\s*```$", "", inner, flags=re.IGNORECASE)
+
+    # Remove leading prose up to and including the first {
+    # (already done - s points to first {) but strip any text before {
+    # that may remain after fence removal. Re-scan from the first {
+    first_brace = inner.find("{")
+    if first_brace >= 0:
+        inner = inner[first_brace:]
+
+    # Attempt JSON parse; on failure, try repair
     try:
-        d = json.loads(raw[s:e + 1])
+        d = json.loads(inner)
     except Exception:
-        return None
+        repaired = _repair_json(inner)
+        if repaired is not None:
+            try:
+                d = json.loads(repaired)
+            except Exception:
+                return None
+        else:
+            return None
+
     if d.get("mode") not in ("audit", "patch", "demo", "watch"):
         return None
-    return {"mode": d["mode"],
-            "task": str(d.get("task", "")),
-            "files": [str(f) for f in (d.get("files") or [])][:6]}
+
+    result = {"mode": d["mode"],
+              "task": str(d.get("task", "")),
+              "files": _split_files(d.get("files"))}
+
+    # Retain the original safety: limit to 6 files that exist in REPO
+    result["files"] = [str(f) for f in result["files"][:6] if isinstance(f, str) and (REPO / f).is_file()]
+
+    return result
 
 
 # ----------------------------------------------------------------------
@@ -709,16 +1149,145 @@ def subsystem_for(files):
     return None
 
 
+def fallback_task_key(task):
+    """Stable identity for a fallback task.
+
+    Tasks that extend a spec are keyed by that spec path (they are retired once
+    they land). Audit-only tasks (no files) have no durable artifact, so they
+    never retire and just keep cycling.
+    """
+    _, files = task
+    return files[0] if files else None
+
+
+def dynamic_coverage_task():
+    """Synthesize a fallback task that closes the repo's REAL per-file coverage
+    gap — the lowest-covered app/ file below the floor that has an existing
+    spec to extend (the executor only writes existing files). During a planner
+    outage the fallback then ships work at the actual gate blocker instead of
+    cycling canned stubs. Returns None when there is no actionable gap."""
+    try:
+        gap = lowest_coverage_file()
+    except Exception:
+        gap = None
+    if not gap:
+        return None
+    spec = matching_spec_for(gap)
+    if not spec:
+        return None
+    return [(
+        f"Close the per-file coverage gap on '{gap}' by extending the existing "
+        f"spec '{spec}': make sure every executable line/branch of '{gap}' "
+        f"actually runs so the file reaches at least 95% coverage. Add/exercise "
+        f"the missing data variants and assertions. Keep the change minimal and "
+        f"safe; it will be gated by rubocop + full rspec + per-file coverage.",
+        [spec, gap],
+    )][0]
+
+
+def pick_fallback_task(iteration, st):
+    """Choose the next fallback task.
+
+    Prefer the first pending extendable (patch) task — one that has not yet
+    landed (fallback_done) and has not repeatedly stalled on executor failures
+    (fallback_fail >= 3). Audit-only tasks (no key) have no durable artifact and
+    never retire; they are only reached once every patch task is done or
+    blocked, so a retired spec is never re-done but the loop still has audits to
+    chew through.
+    """
+    ft = ACTIVE_FALLBACK_TASKS
+    if not ft:
+        return None, None
+    done = st.get("fallback_done", {})
+    fails = st.get("fallback_fail", {})
+    dyn = dynamic_coverage_task()
+    if dyn is not None:
+        dkey = fallback_task_key(dyn)
+        if not (done.get(dkey) or fails.get(dkey, 0) >= 3):
+            return dyn, dkey
+    for task in ft:
+        key = fallback_task_key(task)
+        if key is None:
+            continue  # audit-only task: defer to the all-tasks pass below
+        if not (done.get(key) or fails.get(key, 0) >= 3):
+            return task, key
+    # every patch task is done/blocked: prefer pending tasks (audits + any
+    # not-yet-retired), lightest failure history first, so the cycle does not
+    # re-hammer done/blocked work. Fall back to the full list if nothing is
+    # pending. Deterministic across restarts via a byte-stable rotation key.
+    pending = [t for t in ft
+               if not (fallback_task_key(t)
+                       and (done.get(fallback_task_key(t))
+                            or fails.get(fallback_task_key(t), 0) >= 3))]
+    pool = pending or ft
+    key_of = lambda t: sum(bytearray(t[0].encode("utf-8", "replace")[:64]))
+    pool.sort(key=lambda t: (fails.get(fallback_task_key(t), 0), key_of(t)))
+    task = pool[iteration % len(pool)]
+    return task, fallback_task_key(task)
+
+
+def select_fallback(iteration, st, fs, fmode):
+    """Operator fallback when the planner is unavailable, unparseable, or
+    produced a plan targeting frozen/stalled/done work. Never % 0 on an empty
+    queue and never borrows ACTIVE_SURFACE[0] (which is usually just the
+    first parked/clean subsystem)."""
+    if ACTIVE_FALLBACK_TASKS:
+        task, files = list(ACTIVE_FALLBACK_TASKS[iteration % len(ACTIVE_FALLBACK_TASKS)])
+        _task, _fallback_key = pick_fallback_task(iteration, st)
+        if _task is not None:
+            task, files, _fallback_key = list(_task), list(_task[1]), _fallback_key
+        # Audit-only fallback tasks (task text says "AUDIT ONLY, no patches")
+        # carry context files so the executor can actually read the code, but
+        # MUST stay in audit mode — the files are for context, not to patch.
+        task_text = task[0] if isinstance(task, (list, tuple)) else task
+        audit_only = "AUDIT ONLY" in str(task_text).upper() or "NO PATCHES" in str(task_text).upper()
+        mode = "audit" if audit_only else ("patch" if files else "audit")
+        target_sub = subsystem_for(files) or (fs["name"] if fs else "operator-directives")
+        # Stuck-proofing: a fallback audit must not keep re-auditing a subsystem
+        # that is already documented or parked. Fallback file lists routinely
+        # overlap (every task here includes the patients files), so skipping to
+        # "a different fallback task" often lands on the same done subsystem.
+        # If the chosen target is done/stalled, let surface_next pick the next
+        # genuinely-undone subsystem instead of spinning on the done one.
+        if target_sub and (subsystem_stalled(st, target_sub) or
+                           st.get("surface", {}).get(target_sub, {}).get("status") == "documented"):
+            nxt_mode, nxt_sub = surface_next(st)
+            if nxt_sub and not (subsystem_stalled(st, nxt_sub["name"]) or
+                                st.get("surface", {}).get(nxt_sub["name"], {}).get("status") == "documented"):
+                mode = "audit"
+                task, files = audit_task(nxt_sub)
+                target_sub = nxt_sub["name"]
+                log(f"iter {iteration} operator fallback re-directed to next open "
+                    f"subsystem {target_sub} (target {nxt_sub} was documented)")
+        log(f"iter {iteration} operator fallback task engaged "
+            f"(mode={mode}, {len(ACTIVE_FALLBACK_TASKS)} queued)")
+    elif fs:
+        mode = fmode
+        target_sub = fs["name"]
+        task, files = (audit_task(fs) if fmode == "audit" else patch_task(fs, st))
+    else:
+        mode = "watch"
+        task, files = DEFAULT_TASKS["watch"]
+        target_sub = ""
+    return mode, task, files, target_sub, True
+
+
 def surface_next(st):
     surf = st.get("surface", {})
     for s in ACTIVE_SURFACE:
+        if subsystem_stalled(st, s["name"]):
+            continue
         rec = surf.get(s["name"], {})
-        if rec.get("status") == "issues" and rec.get("patch_attempts", 0) < 3:
+        if rec.get("status") == "issues":
             return "patch", s
     for s in ACTIVE_SURFACE:
+        if subsystem_stalled(st, s["name"]):
+            continue
         if surf.get(s["name"], {}).get("status") in (None, "pending", "audited"):
             return "audit", s
     for s in ACTIVE_SURFACE:
+        if subsystem_stalled(st, s["name"]):
+            continue
         if surf.get(s["name"], {}).get("status") == "issues":
             return "audit", s
     return None, None
@@ -735,13 +1304,17 @@ def surface_next_pair(st):
     for s in ACTIVE_SURFACE:
         if s["name"] == first_sub["name"]:
             continue
+        if subsystem_stalled(st, s["name"]):
+            continue
         rec = surf.get(s["name"], {})
-        if rec.get("status") == "issues" and rec.get("patch_attempts", 0) < 3:
+        if rec.get("status") == "issues":
             pair.append(("patch", s))
             break
     if len(pair) < 2:
         for s in ACTIVE_SURFACE:
             if s["name"] == first_sub["name"]:
+                continue
+            if subsystem_stalled(st, s["name"]):
                 continue
             if surf.get(s["name"], {}).get("status") in (None, "pending", "audited"):
                 pair.append(("audit", s))
@@ -749,6 +1322,8 @@ def surface_next_pair(st):
     if len(pair) < 2:
         for s in ACTIVE_SURFACE:
             if s["name"] == first_sub["name"]:
+                continue
+            if subsystem_stalled(st, s["name"]):
                 continue
             if surf.get(s["name"], {}).get("status") == "issues":
                 pair.append(("audit", s))
@@ -796,6 +1371,15 @@ def mark_surface(st, name, kind):
         if rec.get("issues_count", 0) >= 3:
             log(f"subsystem {name} documented after {rec['issues_count']} audits found issues - best-effort patches exhausted")
             rec["status"] = "documented"
+            # Once documented, park it immediately so surface_next stops
+            # re-picking it even if a later audit momentarily reads "clean".
+            # Prevents the documented subsystem re-audit spin (the loop was
+            # auditing the same 'documented' subsystem every iteration forever
+            # because park_documented only fired on a clean->issues transition).
+            try:
+                park_documented(st, name)
+            except Exception:
+                pass
         else:
             rec["status"] = "issues"
     elif kind in ("patched", "patchfail"):
@@ -803,6 +1387,303 @@ def mark_surface(st, name, kind):
         if kind == "patched" and rec.get("status") == "issues":
             rec["status"] = "audited"
             rec["clean_count"] = 0
+
+
+# ----------------------------------------------------------------------
+# RECOVERY (self-healing: never burn iterations on a stuck task/gate)
+# ----------------------------------------------------------------------
+
+def is_stalled(st, key):
+    return key in st.get("recovery", {}).get("stalled", {})
+
+
+def subsystem_stalled(st, name):
+    """True if any stalled work is scoped to this subsystem (stall keys look
+    like 'sub:<name>:<mode>'). surface_next uses this so a parked subsystem
+    stops being picked for audits/patches. PATCH stalls are retried after a
+    cooldown (PATCH_STALL_RETRY_EVERY iterations) so a subsystem the current
+    executor could now patch is not parked forever — a changed/improved model
+    gets another chance instead of a permanent deadlock."""
+    if not name:
+        return False
+    stalled = st.get("recovery", {}).get("stalled", {})
+    iters = st.get("recovery", {}).get("stall_iteration", {})
+    cur = st.get("iteration", 0)
+    for k in list(stalled.keys()):
+        if not k.startswith(f"sub:{name}:"):
+            continue
+        if k.endswith(":patch") and PATCH_STALL_RETRY_EVERY > 0:
+            age = cur - iters.get(k, 0)
+            if age >= PATCH_STALL_RETRY_EVERY:
+                # cooldown elapsed: forget the stale patch stall so the loop
+                # retries with a fresh count (and a fresh commit attempt).
+                del stalled[k]
+                si = st.get("recovery", {}).get("stall_iteration", {})
+                si.pop(k, None)
+                # Reset the patch_attempts counter for a truly fresh commit shot
+                # after the cooldown (patch_attempts is still tracked below).
+                rec = st.get("surface", {}).get(name, {})
+                if rec:
+                    rec["patch_attempts"] = 0
+                    if rec.get("status") in ("audited",):
+                        rec["status"] = "issues"
+                log(f"recovery: patch stall expired for {name} after {age} iters - retrying")
+                continue
+        return True
+    return False
+
+
+def park_documented(st, name):
+    """A 'documented' subsystem is operator-done: 3+ audits found issues and
+    best-effort patches were exhausted. The planner keeps re-targeting it
+    under directive steering (its files stay in the surface list), burning an
+    audit every iteration. Park it once it slips back to issues."""
+    if not name:
+        return
+    rec = st.get("surface", {}).get(name, {})
+    if rec.get("status") not in ("issues", "documented"):
+        return
+    if rec.get("issues_count", 0) < 3:
+        return
+    key = f"sub:{name}:audit"
+    if name in ACTIVE_FROZEN_SUBSYSTEMS or subsystem_stalled(st, name):
+        return
+    mark_stalled(st, key, "documented subsystem re-flagged by audits - parked to stop re-audit loop", kind="audit", advance=False)
+    log(f"recovery: parked documented subsystem {name} (re-audit loop broken)")
+
+
+def stall_key_for(mode, target_sub, files):
+    """Stable identity for a piece of work, so the same failure is counted
+    ONCE across iterations instead of whipsawing between audit/patch."""
+    if target_sub:
+        return f"sub:{target_sub}:{mode}"
+    if files:
+        f = files[0].split(":")[-1]
+        return f"file:{f}:{mode}"
+    return f"mode:{mode}"
+
+
+def mark_stalled(st, key, reason, kind="executor", advance=True):
+    rec = st.setdefault("recovery", {})
+    newly_stalled = key not in rec.setdefault("stalled", {})
+    rec["stalled"][key] = reason[:300]
+    # Stamp when a PATCH stall was recorded so it can be retried after a
+    # cooldown (see subsystem_stalled) — otherwise a patch task that the
+    # current (possibly improved) executor could now land stays parked forever.
+    if key.endswith(":patch"):
+        rec.setdefault("stall_iteration", {})[key] = st.get("iteration", 0)
+    rec["last_reason"] = reason[:300]
+    if newly_stalled and advance:
+        # Each NEW stall advances the priority queue by one: gate stalls,
+        # executor stalls, planner stalls all count as "this path is stuck,
+        # next". Re-parking the same key must not double-advance.
+        nxt = advance_directive(st)
+        rec["advanced_to"] = nxt
+    log(f"recovery: task {key} stalled ({kind}) - advanced_to={rec['advanced_to']}")
+
+
+def gate_fail_signature(out):
+    """Stable signature of an rspec gate failure (spec path + line), so we can
+    tell 'the same environmental failure' from a transient/one-off flake."""
+    sigs = set()
+    for m in re.finditer(r"rspec (\./[\w/]+_spec\.rb:\d+)", out or ""):
+        sigs.add(m.group(1))
+    for m in re.finditer(r"\n\s*([\w/]+_spec\.rb:\d+)", out or ""):
+        sigs.add(m.group(1))
+    return frozenset(sigs)
+
+
+def lowest_coverage_file(floor=95.0):
+    """Return the lowest-covered app/ file below `floor` from the SimpleCov
+    resultset, or None. This is the deterministic signal for the real remaining
+    work when the surface checklist is exhausted: the per-file coverage gate is
+    what actually blocks a green run, and the loop already ran it via preflight.
+    Handles the nested {'lines': [...]} and flat-list formats SimpleCov emits."""
+    try:
+        raw = json.loads((REPO / "coverage" / ".resultset.json").read_text())
+    except Exception:
+        return None
+    rs = raw.get("RSpec") or next(iter(raw.values()), {})
+    cov = rs.get("coverage") or {}
+    best = None
+    for path, v in cov.items():
+        if not path.startswith("/") and "app/" not in path and "app\\" not in path:
+            continue
+        lines = v.get("lines") if isinstance(v, dict) else v
+        if not isinstance(lines, list) or not lines:
+            continue
+        total = covered = 0
+        for x in lines:
+            if x is None:
+                continue
+            total += 1
+            if isinstance(x, (int, float)) and x > 0:
+                covered += 1
+        if total == 0:
+            continue
+        pct = covered / total * 100.0
+        if pct < floor and (best is None or pct < best[0]):
+            best = (pct, path)
+    if best is None:
+        return None
+    # Normalize the repo-absolute or /rails-absolute path to a repo-relative one.
+    rel = best[1].replace(REPO.as_posix() + "/", "").replace("/rails/", "")
+    return rel if rel.startswith("app/") else None
+
+
+def matching_spec_for(app_file):
+    """Return an EXISTING spec file that covers `app_file`, or None. The
+    executor only writes existing files (whole-file mode rejects missing
+    targets), so the coverage-gap fallback must target a spec already on disk
+    and extend it — the same maneuver that closed the real compliance_dashboard
+    gap. Non-existent probable spec paths (e.g. no spec written yet for a
+    controller) return None so we don't attempt an impossible patch."""
+    if not app_file or not app_file.startswith("app/"):
+        return None
+    base = app_file.split("/")[-1]
+    base = base[:-3] if base.endswith(".rb") else base
+    candidates = []
+    if app_file.startswith("app/controllers/"):
+        req = base.replace("_controller", "") if base.endswith("_controller") else base
+        candidates = [f"spec/requests/{req}_spec.rb", f"spec/controllers/{base}_spec.rb"]
+    elif app_file.startswith("app/models/"):
+        candidates = [f"spec/models/{base}_spec.rb"]
+    elif app_file.startswith("app/services/"):
+        candidates = [f"spec/units/{base}_spec.rb", f"spec/services/{base}_spec.rb"]
+    elif app_file.startswith("app/policies/"):
+        candidates = [f"spec/policies/{base}_spec.rb"]
+    else:
+        candidates = [f"spec/units/{base}_spec.rb"]
+    for cand in candidates:
+        if (REPO / cand).is_file():
+            return cand
+    return None
+
+
+async def preflight_gate(st, iteration):
+
+    """Run the gate on main-as-is before attempting any patch.
+
+    If the repo already fails the gate without our patch (environmental
+    drift: DB ownership, TLS URL, coverage floor, a pre-existing red spec),
+    patching is pointless — every patch would be rejected by the same cause.
+    Return (ok, reason). Cached per (HEAD, dirty_count) so we only pay the
+    gate cost when the tree actually changes.
+    """
+    head = await asyncio.to_thread(git_head)
+    dirty = await asyncio.to_thread(git_status_count)
+    pf = st.setdefault("recovery", {}).setdefault("preflight", {})
+    cache_key = f"{head}:{dirty}"
+    if pf.get("key") == cache_key and time.time() - pf.get("ts", 0) < 90:
+        return pf.get("ok", True), pf.get("reason", "")
+    cmds = ACTIVE_GATE_CMD or []
+    ok, reason = True, ""
+    for cmd in cmds:
+        rc, out = await asyncio.to_thread(run, cmd, 1200)
+        if rc != 0:
+            ok = False
+            real_lines = [l for l in (out or "").splitlines()
+                          if not l.startswith("time=") and "level=warning" not in l
+                          and "Container" not in l and "orphan" not in l.lower()]
+            reason = "\n".join(real_lines[-12:]) if real_lines else (out or "")[-600:]
+            break
+    st["recovery"]["preflight"] = {"key": cache_key, "ts": time.time(),
+                                   "ok": ok, "reason": reason[:500]}
+    return ok, reason
+
+
+def failure_kind(detail):
+    """Classify a patch rejection: gate (environmental/regression, stable
+    signature) vs executor (model produced garbage — empty/truncated/no-diff)."""
+    for kw in ("failed: bundle exec rspec", "failed: bundle exec rubocop",
+               "failed: rspec", "rubocop failed", "rspec failed",
+               "Failed examples", "examples,", "coverage", "Coverage"):
+        if kw in detail:
+            return "gate"
+    if gate_fail_signature(detail):
+        return "gate"
+    return "executor"
+
+
+def bump_stall(st, kind, detail):
+    """Increment a stall counter (executor/gate). A gate is 'stable' only when
+    the failure signature repeats unchanged across iterations; a changing
+    signature is treated as the executor making progress and resets the count.
+    Returns True when the stall limit has been hit (caller must act)."""
+    rec = st.setdefault("recovery", {})
+    if kind == "gate":
+        sig = gate_fail_signature(detail)
+        if sig:
+            sig = "|".join(sorted(sig))[:240]
+        else:
+            # Environmental failures (syntax, DB-connect, coverage floor) often
+            # carry no spec:line path. Fall back to a sanitised fingerprint of
+            # the rejection text so they still accumulate into a stall.
+            norm = re.sub(r"loop/patch-\d+", "",
+                          (detail or "").lower())[-200:]
+            sig = "text:" + norm
+        if sig == rec.get("gate_sig") and rec.get("gate_stall", 0) > 0:
+            rec["gate_stall"] = rec.get("gate_stall", 0) + 1
+        else:
+            rec["gate_stall"] = 1
+            rec["gate_sig"] = sig
+        return rec["gate_stall"] >= STALL_GATE_LIMIT
+    rec["executor_stall"] = rec.get("executor_stall", 0) + 1
+    return rec["executor_stall"] >= STALL_EXEC_LIMIT
+
+
+def clear_stall(st, kind):
+    rec = st.setdefault("recovery", {})
+    rec[kind] = 0
+    rec.pop("gate_sig", None)
+
+
+def advance_directive(st):
+    """Next section of PRIORITIES.md after the currently-active one, so a
+    stalled item moves the loop to the NEXT logical priority instead of
+    re-trying the same thing forever."""
+    txt = priority_directives()
+    if not txt:
+        return "(none - no PRIORITIES)"
+    sections = re.findall(r"##\s+DIRECTIVE\s+([^\n]+)", txt)
+    if not sections:
+        return "(none)"
+    if len(sections) <= 1:
+        return sections[0]
+    cur = st.get("recovery", {}).get("advanced_to", "")[:20]
+    if cur.startswith("ALL_DIRECTIVES_EXHAUSTED"):
+        # Already at the terminal marker: stay there, never wrap back.
+        return "ALL_DIRECTIVES_EXHAUSTED"
+    try:
+        idx = next(i for i, s in enumerate(sections)
+                   if s.strip().startswith(cur.strip()))
+    except StopIteration:
+        idx = 0
+    if idx >= len(sections) - 1:
+        # Already on the LAST directive: no more priorities to advance to.
+        # Return the terminal marker instead of wrapping back to the first
+        # (which resurrects parked work every loop turn).
+        return "ALL_DIRECTIVES_EXHAUSTED"
+    return sections[idx + 1]
+
+
+def drain_directive(st, target_sub, reason):
+    """A plan that targeted parked/done/frozen work is a strong signal the
+    CURRENT directive's work is exhausted. Advance to the next directive
+    ONCE per directive (idempotent) so the loop stops re-proposing the same
+    parked subsystem every iteration and marches toward exhaustion instead
+    of spinning in a discarded-plan/watch whipsaw."""
+    rec = st.setdefault("recovery", {})
+    cur = rec.get("advanced_to", "") or "(no directive active)"
+    drained = rec.setdefault("drained_directives", [])
+    if cur in drained:
+        return False
+    drained.append(cur)
+    nxt = advance_directive(st)
+    rec["advanced_to"] = nxt
+    rec["last_reason"] = f"directive {cur} work exhausted ({reason}) - advanced to {nxt}"
+    log(f"recovery: directive {cur} drained ({reason}) - advanced_to={nxt}")
+    return True
 
 
 # ----------------------------------------------------------------------
@@ -1054,6 +1935,22 @@ def extract_diff(raw):
     whole = extract_block(raw, "FILE_START", "FILE_END")
     if whole:
         return whole, True
+    # Tolerate a missing trailing FILE_END marker: several executor models
+    # (e.g. the 24B freedom-hq on mi50) reliably emit the COMPLETE file after
+    # FILE_START but drop the closing marker ~2/3 of the time (truncated at the
+    # token boundary or just omitted). The content is complete and correct, so
+    # accept everything after FILE_START rather than failing the patch. Only do
+    # this when FILE_START is genuinely present (file-output mode), not prose.
+    if "FILE_START" in (raw or ""):
+        tail = raw.split("FILE_START", 1)[1].split("FILE_START")[0]
+        tail = tail.strip()
+        # A real emitted file is inherently multiline code; a one-line prose
+        # mention of "FILE_START" is not. Require newline + substance + the
+        # first lines to look like code (not the NO_FIX refusal).
+        looks_like_code = "\n" in tail and any(ch.isalnum() for ch in tail)
+        if looks_like_code and len(tail) >= 20 and \
+                tail.splitlines()[0:2] != ["NO_FIX"] and "NO_FIX" not in tail[:6]:
+            return tail, True
     fences = re.findall(r"```diff\s*\n(.*?)```", raw, re.S)
     blocks = re.findall(re.escape("DIFF_START") + r"(.*?)" + re.escape("DIFF_END"), raw, re.S)
     candidates = list(fences) + list(blocks)
@@ -1380,13 +2277,25 @@ async def _main_loop(client, app_state, st, iteration):
         fmode, fs = surface_next(st)
         mode, task, files, target_sub = None, None, [], None
         praw = None
+        _fallback_key = None
 
         if st.get("forced_audit"):
             s = fs if (fs and fmode == "audit") else next(
-                (x for x in ACTIVE_SURFACE if st.get("surface", {}).get(x["name"], {}).get("status")
-                 not in ("clean", "documented")), ACTIVE_SURFACE[0])
-            mode, target_sub = "audit", s["name"]
-            task, files = audit_task(s)
+                (x for x in ACTIVE_SURFACE
+                 if st.get("surface", {}).get(x["name"], {}).get("status")
+                 not in ("clean", "documented")
+                 and not subsystem_stalled(st, x["name"])), None)
+            if s is None:
+                # Nothing left to audit (all clean/documented/stalled): an
+                # audit of parked work just burns iterations. Go quiet.
+                s = next((x for x in ACTIVE_SURFACE
+                          if not subsystem_stalled(st, x["name"])), None)
+            if s is None:
+                mode, task, files = "watch", *DEFAULT_TASKS["watch"]
+                target_sub = ""
+            else:
+                mode, target_sub = "audit", s["name"]
+                task, files = audit_task(s)
             st["forced_audit"] = False
         else:
             # Planner escalation: walk the role's candidate machines in
@@ -1424,27 +2333,63 @@ async def _main_loop(client, app_state, st, iteration):
                 target_sub = subsystem_for(files)
                 # Operator-frozen subsystems are off-limits even for a valid
                 # LLM plan — noisy audits on done work burn iterations.
+                targ_rec = st.get("surface", {}).get(target_sub, {}) if target_sub else {}
+                bad_plan = False
                 if target_sub in ACTIVE_FROZEN_SUBSYSTEMS:
                     log(f"iter {iteration} plan targeted frozen subsystem "
-                        f"{target_sub} - rerouting to operator fallback")
-                    plan_frozen = True
-                if mode == "audit" and not target_sub:
-                    # Directive files may sit outside the surface map (e.g.
-                    # lib/). Keep them — borrow only a subsystem name for
-                    # bookkeeping so the audit result is recorded somewhere.
-                    s = fs or next((x for x in ACTIVE_SURFACE
-                                    if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")), ACTIVE_SURFACE[0])
-                    target_sub = s["name"]
-                task = plan.get("task") or f"{mode} task for iteration {iteration}"
+                        f"{target_sub} - discarding plan")
+                    bad_plan = True
+                if not bad_plan and subsystem_stalled(st, target_sub):
+                    log(f"iter {iteration} plan targeted stalled subsystem "
+                        f"{target_sub} - discarding plan")
+                    bad_plan = True
+                if not bad_plan and targ_rec.get("status") in ("documented", "clean") and \
+                        mode != "patch":
+                    # Done work is off-limits for re-audit (burns iterations),
+                    # but a directive-mandated PATCH may legitimately re-open a
+                    # documented subsystem (e.g. med-2 closing a coverage gap on
+                    # a file under a subsystem already marked documented). The
+                    # surface status is a checklist marker, not a freeze: a
+                    # patch on documented work still ships real code through the
+                    # same apply + rspec + coverage gate.
+                    log(f"iter {iteration} plan targeted done subsystem "
+                        f"{target_sub} ({targ_rec.get('status')}) - discarding plan")
+                    bad_plan = True
+                if bad_plan:
+                    # The planner is steering at work the loop has already
+                    # parked/done. Discard the plan AND its files, and drain
+                    # the current directive (once) so the next plan targets
+                    # later directives instead of re-proposing the same parked
+                    # subsystem every iteration.
+                    if target_sub:
+                        drain_directive(st, target_sub, f"plan targeted parked {target_sub}")
+                    mode, task, files, target_sub, plan_frozen = select_fallback(
+                        iteration, st, fs, fmode)
+                    plan = None
+                else:
+                    if mode == "audit" and not target_sub:
+                        # Directive files may sit outside the surface map (e.g.
+                        # lib/). Keep them — borrow only a subsystem name for
+                        # bookkeeping so the audit result is recorded somewhere.
+                        s = fs or next((x for x in ACTIVE_SURFACE
+                                        if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")
+                                        and not subsystem_stalled(st, x["name"])),
+                                       next((x for x in ACTIVE_SURFACE
+                                             if not subsystem_stalled(st, x["name"])), None))
+                        if s:
+                            target_sub = s["name"]
+                        else:
+                            mode = "watch"
+                            task, files = DEFAULT_TASKS["watch"]
+                    task = plan.get("task") or f"{mode} task for iteration {iteration}"
             elif plan_frozen or ACTIVE_FALLBACK_TASKS:
                 # Planner unavailable or produced no usable plan: operator
                 # fallback tasks keep the run productive without an LLM.
-                # Deterministic rotation keyed on the iteration counter.
-                task, files = list(ACTIVE_FALLBACK_TASKS[iteration % len(ACTIVE_FALLBACK_TASKS)])
-                mode = "patch" if files else "audit"
-                target_sub = subsystem_for(files) or (fs["name"] if fs else "operator-directives")
-                log(f"iter {iteration} operator fallback task engaged "
-                    f"(mode={mode}, {len(ACTIVE_FALLBACK_TASKS)} queued)")
+                # Prefer extendable tasks that have not yet landed; retired or
+                # stalled (repeated executor-failure) specs are skipped so the
+                # loop stops re-doing the same characterization work forever.
+                mode, task, files, target_sub, _ = select_fallback(
+                    iteration, st, fs, fmode)
             elif fs:
                 if plan is None:
                     log("planner unavailable - using deterministic fallback")
@@ -1460,9 +2405,79 @@ async def _main_loop(client, app_state, st, iteration):
                     target_sub = fs["name"]
                     task, files = (audit_task(fs) if fmode == "audit" else patch_task(fs, st))
             else:
-                mode = "watch"
-                task, files = DEFAULT_TASKS["watch"]
+                # Nothing on the surface remains (all clean/documented/parked)
+                # and the planner did not steer elsewhere. This is the "all
+                # open items are closed" terminal: drain the directive queue
+                # (idempotent, once per directive) so we settle on
+                # ALL_DIRECTIVES_EXHAUSTED and quiet watch instead of
+                # re-proposing parked work every iteration forever.
+                if plan is None and directives_active(st):
+                    # Operator PATCH directives outlive the surface checklist.
+                    # The surface is exhausted but real work remains: whatever
+                    # app/ file the per-file coverage gate actually flags (the
+                    # deterministic blocker from preflight). Force a PATCH on it
+                    # by EXTENDING the existing spec that covers it (the executor
+                    # only writes existing files; a brand-new spec cannot be
+                    # produced by the whole-file mechanism). Instead of falling
+                    # through to quiet watch, extend the spec until the file
+                    # clears the per-file floor.
+                    try:
+                        gap = await asyncio.to_thread(lowest_coverage_file)
+                    except Exception:
+                        gap = None
+                    spec = matching_spec_for(gap) if gap else None
+                    if spec:
+                        mode = "patch"
+                        files = [spec, gap]   # spec is the write target; gap is context
+                        task = (f"Close the per-file coverage gap on '{gap}' by extending "
+                                f"the existing spec '{spec}': make sure every executable "
+                                f"line/branch of '{gap}' actually runs so the file reaches "
+                                f"at least 95%% coverage. Add/exercise the missing data "
+                                f"variants and assertions. Keep the change minimal and "
+                                f"safe; it will be gated by rubocop + full rspec + "
+                                f"per-file coverage.")
+                        target_sub = ""
+                        log(f"iter {iteration} directive-driven patch on coverage gap "
+                            f"{gap} via spec {spec}")
+                    else:
+                        if plan is None:
+                            drain_directive(st, "(surface complete)", "surface complete, planner silent")
+                        mode = "watch"
+                        task, files = DEFAULT_TASKS["watch"]
+                else:
+                    if plan is None:
+                        drain_directive(st, "(surface complete)", "surface complete, planner silent")
+                    mode = "watch"
+                    task, files = DEFAULT_TASKS["watch"]
         task = task or f"{mode} task for iteration {iteration}"
+
+        # Pre-flight green probe: never spend executor tokens on a patch (or
+        # burn a gate rejection) when main-as-is already fails the gate for an
+        # environmental reason (DB ownership, TLS URL, coverage floor, a
+        # pre-existing red spec). Downgrade to read-only audit/watch and let
+        # PRIORITIES.md directives still steer — but patching waits for green.
+        if mode in ("patch", "demo"):
+            pre_ok, pre_reason = await preflight_gate(st, iteration)
+            if not pre_ok:
+                log(f"iter {iteration} pre-flight GATE RED on main - "
+                    f"downgrading patch to audit mode ({pre_reason[:150]})")
+                st["recovery"]["last_reason"] = (f"gate red on main: "
+                                                 f"{pre_reason[:200]}")
+                s = fs or next((x for x in ACTIVE_SURFACE
+                                if st.get("surface", {}).get(x["name"], {}).get("status") in (None, "pending")
+                                and not subsystem_stalled(st, x["name"])),
+                               next((x for x in ACTIVE_SURFACE
+                                     if not subsystem_stalled(st, x["name"])), None))
+                if s:
+                    mode, target_sub = "audit", s["name"]
+                    task, files = audit_task(s)
+                else:
+                    mode, target_sub = "watch", ""
+                    task, files = DEFAULT_TASKS["watch"]
+                append_findings("audit", "PRE-FLIGHT GATE RED probe",
+                                f"main already fails the gate - no patch attempted. {pre_reason}",
+                                head, iteration)
+                st["forced_audit"] = True
 
         # Calculate target file line count for size-aware prompt
         target_file = files[0] if mode in ("patch", "demo") and files else None
@@ -1494,9 +2509,11 @@ async def _main_loop(client, app_state, st, iteration):
                             target=(files[0] if mode in ("patch", "demo") and files else None),
                             target_lines=target_lines),
             url=EXECUTOR_URL,
-            max_tokens=min(20000, max(6000, target_lines * 120)) if mode in ("patch", "demo") else 4000, temperature=0.2, with_reasoning=True,
+            max_tokens=min(20000, max(6000, target_lines * 120)) if mode in ("patch", "demo") else 8000, temperature=0.5, with_reasoning=True,
             params={"extra_body": {"enable_thinking": False}},
-            system=patch_system)
+            system=patch_system,
+            prefer_content=True,
+            timeout=540 if mode in ("patch", "demo") else 360)
         if raw is None:
             log(f"iter {iteration} mode={mode} executor DOWN (no response) - backing off {backoff_seconds}s")
             await asyncio.sleep(backoff_seconds)
@@ -1505,29 +2522,42 @@ async def _main_loop(client, app_state, st, iteration):
             backoff_seconds = BACKOFF_SCHEDULE[idx]
             continue
         if finish == "length":
-            log(f"iter {iteration} mode={mode} TRUNCATED at max_tokens (content={len(raw or '')} reason={len(raw_reason or '')}) "
-                f"- retrying once with a bigger budget")
-            raw, raw_reason, finish = await chat(
-                client, EXECUTOR_MODEL,
-                executor_prompt(mode, task, context, head, iteration,
-                                target=(files[0] if mode in ("patch", "demo") and files else None),
-                                target_lines=target_lines),
-                url=EXECUTOR_URL,
-                max_tokens=24000 if mode in ("patch", "demo") else 6000,
-                temperature=0.2, with_reasoning=True,
-                params={"extra_body": {"enable_thinking": False}},
-                system=patch_system)
-            if raw is None:
-                log(f"iter {iteration} mode={mode} executor DOWN on retry - backing off {backoff_seconds}s")
-                await asyncio.sleep(backoff_seconds)
-                idx = min(BACKOFF_SCHEDULE.index(backoff_seconds) + 1, len(BACKOFF_SCHEDULE) - 1) \
-                    if backoff_seconds in BACKOFF_SCHEDULE else len(BACKOFF_SCHEDULE) - 1
-                backoff_seconds = BACKOFF_SCHEDULE[idx]
-                continue
-            log(f"iter {iteration} mode={mode} retry finish={finish} content={len(raw or '')} reason={len(raw_reason or '')}")
+            if (raw or "").strip():
+                log(f"iter {iteration} mode={mode} TRUNCATED at max_tokens (content={len(raw or '')} reason={len(raw_reason or '')}) "
+                    f"- retrying once with a bigger budget")
+                raw, raw_reason, finish = await chat(
+                    client, EXECUTOR_MODEL,
+                    executor_prompt(mode, task, context, head, iteration,
+                                    target=(files[0] if mode in ("patch", "demo") and files else None),
+                                    target_lines=target_lines),
+                    url=EXECUTOR_URL,
+                    max_tokens=24000 if mode in ("patch", "demo") else 6000,
+                    temperature=0.5, with_reasoning=True,
+                    params={"extra_body": {"enable_thinking": False}},
+                    system=patch_system,
+                    prefer_content=True,
+                    timeout=540 if mode in ("patch", "demo") else 360)
+                if raw is None:
+                    log(f"iter {iteration} mode={mode} executor DOWN on retry - backing off {backoff_seconds}s")
+                    await asyncio.sleep(backoff_seconds)
+                    idx = min(BACKOFF_SCHEDULE.index(backoff_seconds) + 1, len(BACKOFF_SCHEDULE) - 1) \
+                        if backoff_seconds in BACKOFF_SCHEDULE else len(BACKOFF_SCHEDULE) - 1
+                    backoff_seconds = BACKOFF_SCHEDULE[idx]
+                    continue
+                log(f"iter {iteration} mode={mode} retry finish={finish} content={len(raw or '')} reason={len(raw_reason or '')}")
+            else:
+                # The model spent its whole budget on reasoning and emitted
+                # NOTHING: a bigger budget retry typically repeats that. Skip
+                # the blind retry for audits; the patch path rescues diffs
+                # from reasoning_content below regardless.
+                log(f"iter {iteration} mode={mode} TRUNCATED with EMPTY content "
+                    f"(reason={len(raw_reason or '')}) - skipping blind big-budget retry")
         ed_tmp, _ = extract_diff(raw) if mode in ("patch", "demo") else (None, False)
-        if mode in ("patch", "demo") and not ed_tmp and raw and finish != "length":
-            # Check if the diff is buried in reasoning (some models put everything there)
+        if mode in ("patch", "demo") and not ed_tmp and (raw or raw_reason):
+            # Check if the diff is buried in reasoning (some models put everything there),
+            # even when content is empty or truncated (finish=length): the 27b distill
+            # often spends its whole budget on reasoning_content. extract_diff only
+            # accepts a valid diff (headers + hunks), so this is safe to attempt.
             if raw_reason:
                 ed_tmp, _ = extract_diff(raw_reason)
                 if ed_tmp:
@@ -1547,11 +2577,13 @@ async def _main_loop(client, app_state, st, iteration):
                 raw2, raw_reason2, finish2 = await chat(
                     client, EXECUTOR_MODEL,
                     retry_prompt,
-                    max_tokens=24000, temperature=0.2, with_reasoning=True,
+                    max_tokens=24000, temperature=0.5, with_reasoning=True,
                     params={"extra_body": {"enable_thinking": False}},
                     system="Output the complete modified file between FILE_START and FILE_END. "
                            "Do NOT translate strings, reformat code, or add new validations.",
-                    url=EXECUTOR_URL)
+                    url=EXECUTOR_URL,
+                    prefer_content=True,
+                    timeout=540)
                 if raw2:
                     raw, raw_reason, finish = raw2, raw_reason2, finish2
 
@@ -1582,6 +2614,13 @@ async def _main_loop(client, app_state, st, iteration):
             content = extract_block(raw, "FINDINGS_START", "FINDINGS_END") or ""
             if len(content.strip()) < 20:
                 content = (raw or "").strip()
+            if not content and raw_reason:
+                # Findings buried in reasoning_content (the model spends its
+                # budget there) — same rescue the patch path applies to diffs.
+                res = extract_block(raw_reason, "FINDINGS_START", "FINDINGS_END") or ""
+                if len(res.strip()) >= 20:
+                    content = res
+                    log(f"iter {iteration} mode={mode} found findings block in reasoning content ({len(res)}c)")
             if not content:
                 outcome = "no_findings"
                 detail = "executor produced no findings block"
@@ -1598,9 +2637,12 @@ async def _main_loop(client, app_state, st, iteration):
                 if mode == "audit":
                     rec = st.setdefault("surface", {}).setdefault(target_sub, {})
                     rec["last_findings"] = content[:4000]
+                    was_documented = rec.get("status") == "documented"
                     mark_surface(st, target_sub, "issues")
                     outcome = "issues"
                     detail = f"subsystem {target_sub} flagged ({len(content)} chars)"
+                    if was_documented:
+                        park_documented(st, target_sub)
                 else:
                     outcome = "ok"
                     detail = f"appended {len(content)} chars to findings"
@@ -1639,11 +2681,33 @@ async def _main_loop(client, app_state, st, iteration):
                     st["forced_audit"] = True
                 mark_surface(st, target_sub, "patchfail")
                 append_findings(mode, task, f"PATCH REJECTED: {detail}", head, iteration)
+                if _fallback_key:
+                    st.setdefault("fallback_fail", {})[_fallback_key] = \
+                        st.setdefault("fallback_fail", {}).get(_fallback_key, 0) + 1
+                # Recovery: classify the rejection. A stable repeated gate
+                # failure (same rspec/rubocop signature) or repeated executor
+                # garbage means THIS task is not fixable by more retries —
+                # park it and advance to the next logical priority instead of
+                # grinding it forever.
+                fkind = failure_kind(detail)
+                key = stall_key_for(mode, target_sub, files)
+                if is_stalled(st, key):
+                    pass
+                elif bump_stall(st, fkind, detail):
+                    hit_n = st.get("recovery", {}).get(f"{fkind}_stall")
+                    clear_stall(st, fkind)
+                    mark_stalled(st, key, f"{fkind} stall x{hit_n}: {detail[:220]}", kind=fkind)
+                    st["forced_audit"] = True
             else:
                 st["consecutive_failures"] = 0
                 st["forced_audit"] = False
+                clear_stall(st, "executor")
+                clear_stall(st, "gate")
                 if mode == "patch":
                     mark_surface(st, target_sub, "patched")
+                if _fallback_key:
+                    st.setdefault("fallback_done", {})[_fallback_key] = True
+                    st.setdefault("fallback_fail", {}).pop(_fallback_key, None)
         else:
             outcome, detail = "failed", "unknown mode"
 
@@ -1659,6 +2723,12 @@ async def _main_loop(client, app_state, st, iteration):
             "detail": f"{mode} -> {outcome}: {detail}",
             "surface": f"{done_n}/{len(ACTIVE_SURFACE)} done, {issues_n} issues",
         }
+        recv = st.get("recovery", {})
+        if recv.get("stalled"):
+            app_state.loop_state["recovery"] = \
+                f"{len(recv['stalled'])} stalled: {list(recv['stalled'])[-3:]}"
+        if recv.get("last_reason"):
+            app_state.loop_state["recovery_reason"] = recv["last_reason"][:200]
         backoff_seconds = 60
         iteration += 1
         await asyncio.sleep(COOLDOWN)

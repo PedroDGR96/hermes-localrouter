@@ -77,6 +77,15 @@ DISCOVERY_CONCURRENCY = int(os.getenv("HERMES_DISCOVERY_CONCURRENCY", "64"))
 DISCOVERY_PRUNE_AFTER_SECONDS = float(
     os.getenv("HERMES_DISCOVERY_PRUNE_AFTER_SECONDS", "0")
 )
+# Hosts never to (re)register via discovery, by IP or hostname. Used to keep
+# the static servers from being duplicated by their LAN-facing alias (e.g. the
+# box behind both 127.0.0.1 and 192.168.0.172).
+DISCOVERY_EXCLUDE_IPS: set[str] = {
+    s.strip() for s in os.getenv("HERMES_DISCOVERY_EXCLUDE_IPS", "").split(",") if s.strip()
+}
+DISCOVERY_EXCLUDE_HOSTNAMES: set[str] = {
+    s.strip().lower() for s in os.getenv("HERMES_DISCOVERY_EXCLUDE_HOSTNAMES", "").split(",") if s.strip()
+}
 
 CACHE_DIR = os.getenv("HERMES_CACHE_DIR") or os.path.join(tempfile.gettempdir(), "hermes-router")
 CACHE_FILE = os.path.join(CACHE_DIR, "discovered_servers.json")
@@ -210,6 +219,33 @@ async def _hostname_for(ip: str) -> str:
         return f"host-{ip.split('.')[-1]}"
 
 
+def _host_identity(url: str) -> tuple[str | None, str | None]:
+    """Return (short_hostname, ip) for a base URL's host."""
+    try:
+        host = url.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0].strip("[]")
+    except (IndexError, AttributeError):
+        return None, None
+    if host == "localhost":
+        ip = "127.0.0.1"
+    else:
+        try:
+            ip = socket.gethostbyname(host)
+        except OSError:
+            ip = None
+    return host.lower(), ip
+
+
+def _ip_already_registered(ip: str | None) -> bool:
+    """True if any currently registered server resolves to the same IP."""
+    if not ip:
+        return False
+    for other in list(SERVERS.values()):
+        _other_host, other_ip = _host_identity(other)
+        if other_ip == ip:
+            return True
+    return False
+
+
 def _register_server(name: str, url: str, source: str) -> str | None:
     """
     Add a server if it's genuinely new. Returns the name it ended up
@@ -218,6 +254,19 @@ def _register_server(name: str, url: str, source: str) -> str | None:
     overwriting whatever was already there.
     """
     if url in SERVERS.values():
+        return None
+
+    # Never (re)register an excluded host, even if it arrived via the cache
+    # (a cached entry from a past run with discovery on).
+    host_name, host_ip = _host_identity(url)
+    if host_name in DISCOVERY_EXCLUDE_HOSTNAMES or host_ip in DISCOVERY_EXCLUDE_IPS:
+        logger.info("Discovery: skipping excluded host '%s' (%s)", name, url)
+        return None
+
+    # Hard-dedupe by resolved IP: two URLs that point at the same box (e.g. a
+    # loopback alias and a LAN-facing alias) must not register as two servers.
+    if _ip_already_registered(host_ip):
+        logger.info("Discovery: skipping '%s' (%s) — IP %s already registered", name, url, host_ip)
         return None
 
     final_name = name
